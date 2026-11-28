@@ -9,6 +9,7 @@ app:
     force-rebuild: true
     top-k: 11
     similarity-threshold: 0.70
+    radius: 1
     chunk:
       size: 300
       min-chunk-size: 200

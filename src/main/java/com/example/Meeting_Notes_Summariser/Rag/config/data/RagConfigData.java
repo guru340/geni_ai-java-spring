@@ -13,6 +13,7 @@ public class RagConfigData {
 
     private boolean forceRebuild;
     private int topK;
+    private int radius;
     private double similarityThreshold;
     private ChunkProperties chunk;
     private PdfProperties pdf;
