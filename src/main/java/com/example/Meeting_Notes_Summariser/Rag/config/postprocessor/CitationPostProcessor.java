@@ -25,7 +25,7 @@ public class CitationPostProcessor implements DocumentPostProcessor {
             updatedDocuments.add(new Document(newContent,metadata));
         }
 
-        return updatedDocuments
+        return updatedDocuments;
     }
     private String getSource(Map<String, Object> metadata) {
         return String.valueOf(metadata.getOrDefault(RagConstants.SOURCE, RagConstants.UNKNOWN));
@@ -39,6 +39,6 @@ public class CitationPostProcessor implements DocumentPostProcessor {
         if (pageNumber == null) {
             pageNumber = metadata.get(RagConstants.PAGE);
         }
-        return pageNumber == null ? RagConstants.UNKNOWN : String.valueOf(pageNumber);
+        return pageNumber == null ? RagConstants.UNKNOWN.toString() : String.valueOf(pageNumber);
     }
 }
