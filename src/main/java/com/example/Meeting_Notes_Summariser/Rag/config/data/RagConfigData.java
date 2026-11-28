@@ -17,7 +17,10 @@ public class RagConfigData {
     private double similarityThreshold;
     private ChunkProperties chunk;
     private PdfProperties pdf;
+    private QueryExpansionProperties queryExpander;
     public Map<String, String> synonyms;
+
+
 
 
     @Data
@@ -38,5 +41,10 @@ public class RagConfigData {
         private boolean leftAlignment;
         private int numberOfTopTextLinesToDelete;
         private int numberOfBottomTextLinesToDelete;
+    }
+
+    @Data
+    public static class QueryExpansionProperties{
+        private int numberofqueries;
     }
 }

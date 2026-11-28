@@ -23,6 +23,8 @@ app:
       left-alignment: true
       number-of-top-text-lines-to-delete: 0
       number-of-bottom-text-lines-to-delete: 0
+    query-expander:
+        number-of-queries: 4
     synonyms:
       PTO: "paid time off"
       SSO: "single sign-on"

@@ -4,8 +4,10 @@ import com.example.Meeting_Notes_Summariser.Rag.config.data.PgVectorStoreConfigD
 import com.example.Meeting_Notes_Summariser.Rag.config.data.RagConfigData;
 import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.CitationPostProcessor;
 import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.NeighbourStitchPostProcessor;
+import com.example.Meeting_Notes_Summariser.Rag.config.preprocessoer.DomainSynonymTransformer;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMemoryAdvisor;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.embedding.EmbeddingModel;
 
@@ -19,8 +21,10 @@ import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
+import org.springframework.ai.rag.preretrieval.query.expansion.MultiQueryExpander;
 import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -46,6 +50,8 @@ public class AIProviderConfig {
     private Resource VectorStoreMemorySystemPrompt;
 //
     private static final int TOP_K=10;
+    @Value("classpath:/templates/query-expander-prompt.st")
+    private Resource queryExpanderPrompt;
 
     @Value("classpath:/templates/prompt-chat-memory-system-prompt.st")
     private Resource promptChatMemorySystemPrompt;
@@ -82,12 +88,29 @@ public class AIProviderConfig {
 
     }
 
+    @Bean("queryExpanderChatClientBuilder")
+    ChatClient.Builder queryExpanderChatClientBuilder(GoogleGenAiChatModel openAiChatModel) {
+        return ChatClient.builder(openAiChatModel)
+                .defaultOptions((ChatOptions.Builder) GoogleGenAiChatOptions.builder()
+                        .temperature(0.0) // deterministic rewrite
+                        .maxTokens(256) // short paraphrases
+                        .build());
+    }
+
     @Bean
     RetrievalAugmentationAdvisor ragAdvisor(@Qualifier("ragVectorStore") VectorStore vectorStore,
                                             RagConfigData ragConfigData,
+                                            DomainSynonymTransformer domainSynonymTransformer,
                                             NeighbourStitchPostProcessor neighbourStitchPostProcessor,
-                                            CitationPostProcessor citationPostProcessor){
+                                            CitationPostProcessor citationPostProcessor,
+                                            @Qualifier("queryExpanderChatClientBuilder") ChatClient.Builder queryExpanderChatClientBuilder){
         return RetrievalAugmentationAdvisor.builder()
+                .queryTransformers(domainSynonymTransformer)
+                .queryExpander(MultiQueryExpander.builder()
+                        .chatClientBuilder(queryExpanderChatClientBuilder)
+                        .numberOfQueries(ragConfigData.getQueryExpander().getNumberofqueries())
+                        .promptTemplate(new PromptTemplate(queryExpanderPrompt))
+                        .build())
                 .documentRetriever(VectorStoreDocumentRetriever.builder()
                         .vectorStore(vectorStore)
                         .topK(ragConfigData.getTopK())
