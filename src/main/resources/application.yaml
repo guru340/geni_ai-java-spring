@@ -11,7 +11,7 @@ app:
     similarity-threshold: 0.70
     radius: 1
     chunk:
-      size: 300
+      size: 100
       min-chunk-size: 200
       min-chunk-to-embed: 50
       max-num-chunks: 8192

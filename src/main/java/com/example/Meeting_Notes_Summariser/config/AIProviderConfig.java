@@ -2,6 +2,7 @@ package com.example.Meeting_Notes_Summariser.config;
 
 import com.example.Meeting_Notes_Summariser.Rag.config.data.PgVectorStoreConfigData;
 import com.example.Meeting_Notes_Summariser.Rag.config.data.RagConfigData;
+import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.NeighbourStitchPostProcessor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMemoryAdvisor;
 import org.springframework.ai.chat.prompt.PromptTemplate;
@@ -82,13 +83,15 @@ public class AIProviderConfig {
 
     @Bean
     RetrievalAugmentationAdvisor ragAdvisor(@Qualifier("ragVectorStore") VectorStore vectorStore,
-                                            RagConfigData ragConfigData){
+                                            RagConfigData ragConfigData,
+                                            NeighbourStitchPostProcessor neighbourStitchPostProcessor){
         return RetrievalAugmentationAdvisor.builder()
                 .documentRetriever(VectorStoreDocumentRetriever.builder()
                         .vectorStore(vectorStore)
                         .topK(ragConfigData.getTopK())
                         .similarityThreshold(ragConfigData.getSimilarityThreshold())
                         .build())
+                .documentPostProcessors(neighbourStitchPostProcessor)
                 .queryAugmenter(ContextualQueryAugmenter.builder()
                         .allowEmptyContext(false)
                         .build())
