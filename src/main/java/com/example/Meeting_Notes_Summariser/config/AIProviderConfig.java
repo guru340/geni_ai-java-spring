@@ -5,6 +5,7 @@ import com.example.Meeting_Notes_Summariser.Rag.config.data.RagConfigData;
 import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.CitationPostProcessor;
 import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.NeighbourStitchPostProcessor;
 import com.example.Meeting_Notes_Summariser.Rag.config.preprocessoer.DomainSynonymTransformer;
+import com.example.Meeting_Notes_Summariser.Rag.rerank.processor.RerankPostProcessor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMemoryAdvisor;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -102,7 +103,7 @@ public class AIProviderConfig {
                                             RagConfigData ragConfigData,
                                             DomainSynonymTransformer domainSynonymTransformer,
                                             NeighbourStitchPostProcessor neighbourStitchPostProcessor,
-                                            CitationPostProcessor citationPostProcessor,
+                                            CitationPostProcessor citationPostProcessor, RerankPostProcessor rerankPostProcessor,
                                             @Qualifier("queryExpanderChatClientBuilder") ChatClient.Builder queryExpanderChatClientBuilder){
         return RetrievalAugmentationAdvisor.builder()
                 .queryTransformers(domainSynonymTransformer)
@@ -116,7 +117,7 @@ public class AIProviderConfig {
                         .topK(ragConfigData.getTopK())
                         .similarityThreshold(ragConfigData.getSimilarityThreshold())
                         .build())
-                .documentPostProcessors(neighbourStitchPostProcessor,citationPostProcessor)
+                .documentPostProcessors(rerankPostProcessor,neighbourStitchPostProcessor,citationPostProcessor)
                 .queryAugmenter(ContextualQueryAugmenter.builder()
                         .allowEmptyContext(false)
                         .build())
