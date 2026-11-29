@@ -8,7 +8,7 @@ app:
   rag:
     force-rebuild: true
     top-k: 11
-    similarity-threshold: 0.70
+    similarity-threshold: 0.0 #0.70
     radius: 1
     chunk:
       size: 100
@@ -25,6 +25,11 @@ app:
       number-of-bottom-text-lines-to-delete: 0
     query-expander:
         number-of-queries: 4
+    rerank:
+      url: "https://api.cohere.com/v2/rerank"
+      api-key: ${COHERE_API_KEY}
+      model: "rerank-english-v3.0"
+      top-n: 6
     synonyms:
       PTO: "paid time off"
       SSO: "single sign-on"

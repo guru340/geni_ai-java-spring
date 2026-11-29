@@ -17,6 +17,7 @@ public class RagConfigData {
     private double similarityThreshold;
     private ChunkProperties chunk;
     private PdfProperties pdf;
+    private RerankProperties rerankProperties;
     private QueryExpansionProperties queryExpander;
     public Map<String, String> synonyms;
 
@@ -46,5 +47,13 @@ public class RagConfigData {
     @Data
     public static class QueryExpansionProperties{
         private int numberofqueries;
+    }
+
+    @Data
+    public static class RerankProperties {
+        private String url;
+        private String apiKey;
+        private String model;
+        private int topN;
     }
 }
