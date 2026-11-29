@@ -12,8 +12,10 @@ import org.springframework.ai.reader.pdf.ParagraphPdfDocumentReader;
 import org.springframework.ai.reader.pdf.config.PdfDocumentReaderConfig;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -61,6 +64,34 @@ public class RagIngestionService {
         this.tokenTextSplitter = tokenTextSplitter;
         this.ragvectorTableName = pgVectorStoreConfigData.getTableNameForRag();
     }
+
+    public void upsertOneByPath(Path path) {
+        log.info("Processing new path for ingestion: {}", path);
+        FileSystemResource resource = new FileSystemResource(path.toFile());
+        String source = resource.getFilename();
+        String checksum = sha256Hex(resource);
+        // If same checksum already in DB, skip
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM " + ragvectorTableName + " WHERE metadata->>'source'=? AND metadata->>'checksum'=?",
+                Integer.class, source, checksum);
+
+        if (count != null && count > 0) {
+            log.warn("Skipping new entry: Checksum already in DB!");
+            return;
+        }
+        deleteBySource(source);
+        ingestDocumentChunksToVectorStore(new Resource[] {resource});
+    }
+
+    public void deleteBySource(String source) {
+        try {
+            jdbcTemplate.update("DELETE FROM " + ragvectorTableName + " WHERE metadata->>'source' = ?", source);
+            log.info("Deleted source: {} from vector store", source);
+        } catch (DataAccessException e) {
+            throw new RagException("Error deleting source: " + source + " from vector store!", e);
+        }
+    }
+
 
     public void initializePgVectorStore() throws RagException {
         if (skipIngest(jdbcTemplate)) {
