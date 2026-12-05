@@ -55,6 +55,7 @@ public class SimpleRagConfurigation {
     }
 
     private List<Document> loadDocuments() throws Exception {
+//        PathMatchingResourcePatternResolver: Finds files using patterns such as *.md.
         PathMatchingResourcePatternResolver resolver=new PathMatchingResourcePatternResolver();
       Resource[] resources=  resolver.getResources(FILES_PATH);
 
