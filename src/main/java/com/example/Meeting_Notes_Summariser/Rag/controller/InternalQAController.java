@@ -26,7 +26,7 @@ public class InternalQAController {
 
     @PostMapping("/ask")
     public String getInformationInternalDocs(@RequestBody String message,
-                                             @RequestParam(value="filter" ,required = false)String filter){
+                                             @RequestParam(value="filtqer" ,required = false)String filter){
         var prompt=chatClient.prompt()
                 .system(SYSTEM_PROMPT)
                 .user(message);

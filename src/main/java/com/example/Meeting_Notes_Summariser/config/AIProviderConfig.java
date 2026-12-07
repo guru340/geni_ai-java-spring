@@ -156,6 +156,7 @@ public class AIProviderConfig {
                 .defaultAdvisors(retrievalAugmentationAdvisor).build();
 
     }
+
     @Bean
     @Primary
     EmbeddingModel primaryEmbedding(@Qualifier("ollamaEmbeddingModel")EmbeddingModel embeddingModel){
