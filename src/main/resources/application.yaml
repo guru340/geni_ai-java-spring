@@ -5,6 +5,9 @@ server:
 app:
   ai:
     provider: google-genai
+  agent:
+    diagram:
+      temperature: 0.2
   rag:
     force-rebuild: true
     top-k: 11
