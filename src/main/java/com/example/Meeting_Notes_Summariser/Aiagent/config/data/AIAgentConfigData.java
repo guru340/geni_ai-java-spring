@@ -12,10 +12,17 @@ public class AIAgentConfigData {
 
     private String uploadDir;
     public  DiagramToolProperties diagramTool;
+    public PostureTool postureTool;
 
     @Data
     public static class DiagramToolProperties{
         private double temperature;
+    }
+
+    @Data
+    public static class PostureTool{
+        private String url;
+       private String env;
     }
 }
 

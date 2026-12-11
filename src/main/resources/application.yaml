@@ -9,6 +9,9 @@ app:
     diagram-tool:
       temperature: 0.2
     upload-dir: src/main/resources
+    posture-tool:
+      url: http://localhost:8083/api/posture/{id}
+      env: prod
   rag:
     force-rebuild: true
     top-k: 11
