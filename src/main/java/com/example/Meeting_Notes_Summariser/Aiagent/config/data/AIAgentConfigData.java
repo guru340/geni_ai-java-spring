@@ -11,9 +11,9 @@ import org.springframework.context.annotation.Configuration;
 public class AIAgentConfigData {
 
     private String uploadDir;
-    private DiagramToolProperties diagramTool;
+    public  DiagramToolProperties diagramTool;
 
-    private static class DiagramToolProperties{
+    public static class DiagramToolProperties{
         private double temperature;
     }
 }

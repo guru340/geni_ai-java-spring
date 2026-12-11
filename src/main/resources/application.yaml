@@ -8,7 +8,7 @@ app:
   agent:
     diagram-tool:
       temperature: 0.2
-    upload-dir:
+    upload-dir: src/main/resources
   rag:
     force-rebuild: true
     top-k: 11
@@ -122,7 +122,8 @@ spring:
       genai:
         api-key: ${GEMINI_API_KEY}
         chat:
-          model: gemini-3.8-flash   # alternatives: gemma-4-31b-it, gemini-3.8-flash
+          model: gemini-4-hydrogen   # alternatives: gemma-4-31b-it, gemini-3.8-flash
+          model-vision: gemma-4-31b-it
           temperature: 0.7
     #        image:
     #          model: gemini-3.1-flash-lite-image
