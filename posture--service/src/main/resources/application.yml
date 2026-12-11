@@ -22,4 +22,4 @@ spring:
 logging:
   level:
     root: INFO
-    com.posture: INFO
+    com.genai.posture: INFO
