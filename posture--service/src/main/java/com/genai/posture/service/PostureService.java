@@ -1,5 +1,7 @@
 package com.genai.posture.service;
 
+import org.springframework.stereotype.Service;
+
 import java.util.Map;
 
 public interface PostureService {

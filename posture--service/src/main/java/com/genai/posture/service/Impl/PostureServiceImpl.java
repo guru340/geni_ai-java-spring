@@ -6,12 +6,14 @@ import com.genai.posture.service.PostureService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Slf4j
+@Service
 public class PostureServiceImpl implements PostureService{
 
     private final SecurityPostureRepository securityPostureRepository;

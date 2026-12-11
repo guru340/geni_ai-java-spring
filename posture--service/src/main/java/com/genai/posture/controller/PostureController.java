@@ -1,6 +1,8 @@
 package com.genai.posture.controller;
 
 import com.genai.posture.service.PostureService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -8,6 +10,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/posture")
 public class PostureController {
+
 
     private final PostureService postureService;
 
