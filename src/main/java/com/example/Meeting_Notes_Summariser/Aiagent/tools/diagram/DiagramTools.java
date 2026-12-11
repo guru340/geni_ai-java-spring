@@ -8,6 +8,7 @@ import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.records.Node;
 import com.google.genai.types.ResponseFormat;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.tool.annotation.Tool;
@@ -74,12 +75,9 @@ public class DiagramTools {
     private ChatOptions getChatOptions() {
         return GoogleGenAiChatOptions.builder()
                 .temperature(diagramToolProperties.getTemperature())
-                .responseFormat(ResponseFormat.builder()
-                        .type(ResponseFormat.Type.JSON_OBJECT)
-                        .build())
+                .responseMimeType("application/json")
                 .build();
     }
-
     private DiagramExtractResult doExtractDiagram(String id, String userText, String mime, FileSystemResource resource, ChatOptions chatOptions) {
         return chatClient.prompt()
                 .system(SYSTEM_PROMPT)
@@ -87,7 +85,7 @@ public class DiagramTools {
                     u.text(userText);
                     u.media(MimeType.valueOf(mime), resource);
                 })
-                .options(chatOptions)
+                .options(chatOptions.mutate())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
                 .call()
                 .entity(DiagramExtractResult.class);
