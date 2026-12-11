@@ -13,6 +13,7 @@ public class AIAgentConfigData {
     private String uploadDir;
     public  DiagramToolProperties diagramTool;
 
+    @Data
     public static class DiagramToolProperties{
         private double temperature;
     }
