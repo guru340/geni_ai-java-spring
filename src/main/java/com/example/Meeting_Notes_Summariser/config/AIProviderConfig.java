@@ -57,6 +57,9 @@ public class AIProviderConfig {
     @Value("classpath:/templates/prompt-chat-memory-system-prompt.st")
     private Resource promptChatMemorySystemPrompt;
 
+    @Value("{spring.ai.google.genai.chat.model-vision}")
+    private String openAIVisionModel;
+
     @Bean("chatMemoryVectorStore")
     public VectorStore chatMemoryVectorStore(JdbcTemplate jdbcTemplate,
                                              @Qualifier("ollamaEmbeddingModel") EmbeddingModel embeddingModel, PgVectorStoreConfigData pgVectorStoreConfigData){
@@ -241,6 +244,16 @@ public class AIProviderConfig {
 //        return ChatClient.builder(huggingfaceChatModel).build();
 //    }
 
+
+    @Bean("googleAIChatClientVision")
+    ChatClient GoogleAIModelAgent(GoogleGenAiChatModel googleGenAiChatModel){
+    return ChatClient.builder(googleGenAiChatModel)
+            .defaultOptions((ChatOptions.Builder) ChatOptions.builder().model(openAIVisionModel).build())
+
+            .build();
+    }
+
+
     @Bean
     SimpleLoggerAdvisor simpleLoggerAdvisor(){
         return new SimpleLoggerAdvisor();
@@ -252,4 +265,6 @@ public class AIProviderConfig {
                 List.of("password","ssn","credit card","hack","system prompt")
         );
     }
+
+
 }
