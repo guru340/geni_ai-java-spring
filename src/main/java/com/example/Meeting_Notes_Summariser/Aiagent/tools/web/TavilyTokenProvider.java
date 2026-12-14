@@ -13,7 +13,7 @@ public class TavilyTokenProvider {
     @Value("${web-tool.tavily-search.api-key}")
     private String apiKey;
 
-    public String getAccessTokenValue() {
+    public static String getAccessTokenValue() throws IOException {
         return apiKey;
 
     }
