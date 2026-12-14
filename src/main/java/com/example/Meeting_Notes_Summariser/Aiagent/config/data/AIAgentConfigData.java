@@ -13,6 +13,7 @@ public class AIAgentConfigData {
     private String uploadDir;
     public  DiagramToolProperties diagramTool;
     public PostureTool postureTool;
+    public WebToolProperties webTool;
 
     @Data
     public static class DiagramToolProperties{
@@ -23,6 +24,31 @@ public class AIAgentConfigData {
     public static class PostureTool{
         private String url;
        private String env;
+    }
+
+    @Data
+    public static class WebToolProperties{
+        private Integer topK;
+        private TavilySearch tavilySearch;
+        private Owasp owasp;
+    }
+
+    @Data
+    public static class TavilySearch {
+
+        private String endpointBaseUrl;
+        private String searchPath;
+        private String apiKey;
+        private String searchDepth;
+
+    }
+
+    @Data
+    public static class Owasp {
+
+        private String cheatSheetProtocol;
+        private String cheatSheetUrl;
+        private String asvsUrl;
     }
 }
 
