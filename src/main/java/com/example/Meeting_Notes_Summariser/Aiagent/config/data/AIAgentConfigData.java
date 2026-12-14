@@ -14,6 +14,8 @@ public class AIAgentConfigData {
     public  DiagramToolProperties diagramTool;
     public PostureTool postureTool;
     public WebToolProperties webTool;
+    public RagToolProperties ragTool;
+
 
     @Data
     public static class DiagramToolProperties{
@@ -31,6 +33,14 @@ public class AIAgentConfigData {
         private Integer topK;
         private TavilySearch tavilySearch;
         private Owasp owasp;
+    }
+
+    @Data
+    public static class RagToolProperties{
+        private Double similarityThreshold;
+        private Integer minTopK;
+        private Integer maxTopK;
+        private Integer defaultTopK;
     }
 
     @Data
