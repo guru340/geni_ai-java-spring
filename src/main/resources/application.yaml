@@ -25,6 +25,11 @@ app:
         cheat-sheet-protocol: "https://"
         cheat-sheet-url: "cheatsheetseries.owasp.org/"
         asvsUrl: "https://owasp.org/www-project-application-security-verification-standard/"
+    rag-tool:
+      similarity-threshold: 0.0
+      min-topK: 1
+      max-topK: 8
+      default-topK: 5
   rag:
     force-rebuild: true
     top-k: 11
