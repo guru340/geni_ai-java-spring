@@ -12,6 +12,19 @@ app:
     posture-tool:
       url: http://localhost:8083/api/posture/{id}
       env: prod
+    web-tool:
+      topK: 5
+
+      tavily-search:
+        endpoint-base-url: https://api.tavily.com
+        search-path: /search
+        api-key: ${TAVILY_API_KEY}
+        search-depth: basic
+
+      owasp:
+        cheat-sheet-protocol: "https://"
+        cheat-sheet-url: "cheatsheetseries.owasp.org/"
+        asvsUrl: "https://owasp.org/www-project-application-security-verification-standard/"
   rag:
     force-rebuild: true
     top-k: 11
