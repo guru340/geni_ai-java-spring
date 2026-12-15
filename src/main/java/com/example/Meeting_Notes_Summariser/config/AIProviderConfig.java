@@ -129,6 +129,7 @@ public class AIProviderConfig {
                 .build();
     }
 
+
     @Bean
     public TokenTextSplitter tokenTextSplitter(RagConfigData ragConfigData) {
         return TokenTextSplitter.builder()
@@ -246,11 +247,17 @@ public class AIProviderConfig {
 
 
     @Bean("googleAIChatClientVision")
-    ChatClient GoogleAIModelAgent(GoogleGenAiChatModel googleGenAiChatModel){
+    ChatClient GoogleAIModelAgentVision(GoogleGenAiChatModel googleGenAiChatModel){
     return ChatClient.builder(googleGenAiChatModel)
             .defaultOptions((ChatOptions.Builder) ChatOptions.builder().model(openAIVisionModel).build())
 
             .build();
+    }
+
+    @Bean("googleAIChatClient")
+    ChatClient GoogleAIModelAgent(GoogleGenAiChatModel googleGenAiChatModel){
+        return ChatClient.builder(googleGenAiChatModel)
+                .build();
     }
 
 
