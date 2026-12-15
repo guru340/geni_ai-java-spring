@@ -61,6 +61,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     }
 
     private String getFinalReport(String id, Prompt prompt) {
+        return null;
     }
 
     private Prompt executeToolCalls(String id, ChatResponse chatResponse, Prompt prompt, ToolCallingChatOptions toolCallingChatOptions, int maxToolCallStepsDiagramReview) {
