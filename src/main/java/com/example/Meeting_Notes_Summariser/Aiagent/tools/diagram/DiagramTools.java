@@ -62,7 +62,7 @@ public class DiagramTools {
         var mime= Files.probeContentType(path);
         var userTexts=buildUserText(extractArgs.hints());
         var chatOptions=getChatOptions();
-            DiagramExtractResult diagramExtractResult=doExtractDiagram(extractArgs.id(),userTexts,mime,resource,chatOptions);
+         DiagramExtractResult diagramExtractResult=doExtractDiagram(extractArgs.id(),userTexts,mime,resource,chatOptions);
        return toMap(diagramExtractResult);
 
         }catch (IOException e){
