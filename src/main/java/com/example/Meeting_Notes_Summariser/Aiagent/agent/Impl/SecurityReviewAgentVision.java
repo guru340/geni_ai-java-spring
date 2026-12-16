@@ -245,7 +245,16 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     }
 
     @Override
-    public String followUp(String reviewId, String question) {
-        return "";
+    public List<Message> followUp(String reviewId, String question) {
+        var messages = new ArrayList<Message>();
+        messages.add(new SystemMessage("""
+                You are answering a follow-up about the SAME architecture review as before.
+                Use conversation memory for prior diagram extraction, posture results, and retrievals.
+                If new evidence is required, you may call rag_query, web_search (allowlisted), or security_posture.
+                Keep answers concise and grounded; include citations/links when applicable.
+                """));
+        messages.add(new UserMessage(question));
+        return messages;
     }
 }
+
