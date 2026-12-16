@@ -11,7 +11,7 @@ import java.util.List;
 public class TavilyTokenProvider {
 
     @Value("${web-tool.tavily-search.api-key}")
-    private String apiKey;
+    private static String apiKey;
 
     public static String getAccessTokenValue() throws IOException {
         return apiKey;
