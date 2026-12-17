@@ -8,7 +8,7 @@ app:
   agent:
     diagram-tool:
       temperature: 0.2
-    upload-dir: src/main/resources
+    upload-dir: src/main/resources/agent.diagram
     posture-tool:
       url: http://localhost:8083/api/posture/{id}
       env: prod
@@ -96,6 +96,11 @@ spring:
     url: jdbc:postgresql://localhost:5433/postgres?currentSchema=public&binaryTransfer=true&reWriteBatchedInserts=true&stringtype=unspecified
     username: postgres
     password: postgres
+  sql:
+    init:
+      mode: always
+      data-locations: classpath:/db/data.sql
+
 
   ai:
     model:

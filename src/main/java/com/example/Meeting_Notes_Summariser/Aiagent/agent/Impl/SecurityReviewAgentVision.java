@@ -22,6 +22,7 @@ import org.springframework.ai.model.tool.ToolExecutionResult;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
+@Service
 public class SecurityReviewAgentVision implements SecurityReviewAgent {
     private final ToolResponseParser toolResponseParser;
     private final ChatClient chatClient;
@@ -39,7 +41,8 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=6;
    private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=4; //keep follow-ups tight
 
-    public SecurityReviewAgentVision(ToolResponseParser toolResponseParser, @Qualifier("googleAIChatClient") ChatClient chatClient,
+    public SecurityReviewAgentVision(ToolResponseParser toolResponseParser,
+                                     @Qualifier("googleAIAgentChatClient") ChatClient chatClient,
                                      DiagramTools diagramTools,
                                      PostureTools postureTools,
                                      WebTools webTools,
@@ -146,7 +149,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     private void logAndBuild(String type,String code, String message) {
     var ex=new ToolExecutionException(type,code,message);
     log.warn("Tool Execution Failed! {}",ex.getMessage());
-    throw ex;
+
     }
     private ChatResponse getChatResponse(String id, Prompt prompt) {
         return chatClient.prompt(prompt)

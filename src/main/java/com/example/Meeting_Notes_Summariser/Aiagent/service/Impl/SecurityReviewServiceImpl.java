@@ -24,7 +24,7 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Component
 public class SecurityReviewServiceImpl implements SecurityReviewService {
     private final Executor executor;
-    private final Map<String,ReviewDto> reviewStore=new ConcurrentHashMap<>();
+    private final Map<String,ReviewState> reviewStore=new ConcurrentHashMap<>();
     private final FileStorageService fileStorageService;
     private final SecurityReviewAgent securityReviewAgent;
     private final ReviewStateMapper reviewStateMapper;

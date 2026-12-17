@@ -69,14 +69,14 @@ public class ReviewState {
      * Key: checkpoint name (e.g., "AFTER_PLAN", "BEFORE_DIAGRAM_APPROVAL")
      * Value: serialized prompt at that checkpoint
      */
-    @Builder.Default
-    private Map<String, String> promptHistory = new LinkedHashMap<>();
-
-    /**
-     * Approval requests keyed by approval type
-     * Key: ApprovalType (DIAGRAM_CONFIRMATION, FINAL_REPORT_APPROVAL)
-     * Value: List<ApprovalRequestData> (approved/rejected with notes and edits)
-     */
+//    @Builder.Default
+//    private Map<String, String> promptHistory = new LinkedHashMap<>();
+//
+//    /**
+//     * Approval requests keyed by approval type
+//     * Key: ApprovalType (DIAGRAM_CONFIRMATION, FINAL_REPORT_APPROVAL)
+//     * Value: List<ApprovalRequestData> (approved/rejected with notes and edits)
+//     */
 //    @Builder.Default
 //    private Map<String, List<ApprovalRequestData>> approvalHistory = new LinkedHashMap<>();
 
@@ -86,15 +86,15 @@ public class ReviewState {
     @Builder.Default
     private Instant updatedAt = Instant.now();
 
-//    public void updateStatus(ReviewStatus status) {
-//        this.status = Objects.requireNonNull(status);
-//        this.updatedAt = Instant.now();
-//    }
-//
-//    public void updateReportMarkdown(String reportMarkdown) {
-//        this.reportMarkdown = reportMarkdown;
-//        this.updatedAt = Instant.now();
-//    }
+    public void updateStatus(ReviewStatus status) {
+        this.status = Objects.requireNonNull(status);
+        this.updatedAt = Instant.now();
+    }
+
+    public void updateReportMarkdown(String reportMarkdown) {
+        this.reportMarkdown = reportMarkdown;
+        this.updatedAt = Instant.now();
+    }
 
 //    public void setErrorMessage(String errorMessage) {
 //        this.errorMessage = errorMessage;
