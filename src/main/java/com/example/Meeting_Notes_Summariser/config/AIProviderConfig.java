@@ -6,6 +6,7 @@ import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.CitationPos
 import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.NeighbourStitchPostProcessor;
 import com.example.Meeting_Notes_Summariser.Rag.config.preprocessoer.DomainSynonymTransformer;
 import com.example.Meeting_Notes_Summariser.Rag.rerank.processor.RerankPostProcessor;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMemoryAdvisor;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -254,9 +255,10 @@ public class AIProviderConfig {
             .build();
     }
 
-    @Bean("googleAIChatClient")
-    ChatClient GoogleAIModelAgent(GoogleGenAiChatModel googleGenAiChatModel){
+    @Bean("googleAIAgentChatClient")
+    ChatClient GoogleAIModelAgent(GoogleGenAiChatModel googleGenAiChatModel ,ChatMemory chatMemory){
         return ChatClient.builder(googleGenAiChatModel)
+                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                 .build();
     }
 

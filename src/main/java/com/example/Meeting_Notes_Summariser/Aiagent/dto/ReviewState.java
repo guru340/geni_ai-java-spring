@@ -56,13 +56,13 @@ public class ReviewState {
     /**
      * Current checkpoint
      */
-    private ReviewCheckpoint checkpoint;
-
-    /**
-     * Pending approval
-     * non-null when awaiting human approval
-     */
-    private PendingApproval pendingApproval;
+//    private ReviewCheckpoint checkpoint;
+//
+//    /**
+//     * Pending approval
+//     * non-null when awaiting human approval
+//     */
+//    private PendingApproval pendingApproval;
 
     /**
      * History of prompt snapshots by checkpoint name (for audit trail)
@@ -77,8 +77,8 @@ public class ReviewState {
      * Key: ApprovalType (DIAGRAM_CONFIRMATION, FINAL_REPORT_APPROVAL)
      * Value: List<ApprovalRequestData> (approved/rejected with notes and edits)
      */
-    @Builder.Default
-    private Map<String, List<ApprovalRequestData>> approvalHistory = new LinkedHashMap<>();
+//    @Builder.Default
+//    private Map<String, List<ApprovalRequestData>> approvalHistory = new LinkedHashMap<>();
 
     @Builder.Default
     private Instant createdAt = Instant.now();
@@ -86,56 +86,56 @@ public class ReviewState {
     @Builder.Default
     private Instant updatedAt = Instant.now();
 
-    public void updateStatus(ReviewStatus status) {
-        this.status = Objects.requireNonNull(status);
-        this.updatedAt = Instant.now();
-    }
+//    public void updateStatus(ReviewStatus status) {
+//        this.status = Objects.requireNonNull(status);
+//        this.updatedAt = Instant.now();
+//    }
+//
+//    public void updateReportMarkdown(String reportMarkdown) {
+//        this.reportMarkdown = reportMarkdown;
+//        this.updatedAt = Instant.now();
+//    }
 
-    public void updateReportMarkdown(String reportMarkdown) {
-        this.reportMarkdown = reportMarkdown;
-        this.updatedAt = Instant.now();
-    }
-
-    public void setErrorMessage(String errorMessage) {
-        this.errorMessage = errorMessage;
-        this.updatedAt = Instant.now();
-    }
+//    public void setErrorMessage(String errorMessage) {
+//        this.errorMessage = errorMessage;
+//        this.updatedAt = Instant.now();
+//    }
 
     /**
      * Archive current prompt snapshot in history before moving to next checkpoint
      */
-    public void archivePromptSnapshot(String checkpointName) {
-        if (promptSnapshot != null && !promptSnapshot.isEmpty()) {
-            promptHistory.put(checkpointName, promptSnapshot);
-        }
-    }
+//    public void archivePromptSnapshot(String checkpointName) {
+//        if (promptSnapshot != null && !promptSnapshot.isEmpty()) {
+//            promptHistory.put(checkpointName, promptSnapshot);
+//        }
+//    }
 
     /**
      * Record an approval or rejection for a specific approval type
      */
-    public void recordApproval(ApprovalType type, ApprovalRequestData approvalData) {
-        List<ApprovalRequestData> approvalRequestData = approvalHistory.get(type.name());
-        if (approvalRequestData == null) {
-            approvalRequestData = new ArrayList<>();
-        }
-        approvalRequestData.add(approvalData);
-        approvalHistory.put(type.name(), approvalRequestData);
-        this.updatedAt = Instant.now();
-    }
+//    public void recordApproval(ApprovalType type, ApprovalRequestData approvalData) {
+//        List<ApprovalRequestData> approvalRequestData = approvalHistory.get(type.name());
+//        if (approvalRequestData == null) {
+//            approvalRequestData = new ArrayList<>();
+//        }
+//        approvalRequestData.add(approvalData);
+//        approvalHistory.put(type.name(), approvalRequestData);
+//        this.updatedAt = Instant.now();
+//    }
 
-    /**
-     * Clear pending approval after human has responded
-     */
-    public void clearPendingApproval() {
-        this.pendingApproval = null;
-        this.updatedAt = Instant.now();
-    }
+//    /**
+//     * Clear pending approval after human has responded
+//     */
+//    public void clearPendingApproval() {
+//        this.pendingApproval = null;
+//        this.updatedAt = Instant.now();
+//    }
 
-    /**
-     * Check if conversation history exists
-     */
-    public boolean hasPromptSnapshot() {
-        return promptSnapshot != null && !promptSnapshot.isEmpty();
-    }
+//    /**
+//     * Check if conversation history exists
+//     */
+//    public boolean hasPromptSnapshot() {
+//        return promptSnapshot != null && !promptSnapshot.isEmpty();
+//    }
 
 }

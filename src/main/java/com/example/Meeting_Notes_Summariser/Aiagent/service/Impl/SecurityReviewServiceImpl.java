@@ -88,11 +88,11 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
 
     @Override
     public ReviewDto getSecurityReview(String id) {
-        var reviewstate=reviewStore.get(id);
-        if (reviewstate==null){
+        var reviewState=reviewStore.get(id);
+        if (reviewState==null){
             throw new ResponseStatusException(NOT_FOUND);
         }
-        return reviewStateMapper.toDto(reviewstate);
+        return reviewStateMapper.toDto(reviewState);
     }
     @Override
     public String followUpWithVision(String id, String question) {
