@@ -11,7 +11,7 @@ public interface SecurityReviewAgent {
      * @param reviewState   The uploaded diagram reviewState
      * @return Markdown report (final)
      */
-    String execute(String userGoal  , ReviewState reviewState);
+    String execute(ReviewState reviewState);
 
     /**
      * Answer a follow-up question using the same conversation (memory) keyed by reviewId.

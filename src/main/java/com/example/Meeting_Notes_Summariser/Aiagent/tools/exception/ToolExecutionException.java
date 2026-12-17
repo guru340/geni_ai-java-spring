@@ -1,5 +1,8 @@
 package com.example.Meeting_Notes_Summariser.Aiagent.tools.exception;
 
+import lombok.Getter;
+
+@Getter
 public class ToolExecutionException extends RuntimeException {
     private  final String toolName;
     private final String codeError;

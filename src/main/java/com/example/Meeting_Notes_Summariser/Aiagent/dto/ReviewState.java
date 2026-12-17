@@ -1,6 +1,7 @@
 package com.example.Meeting_Notes_Summariser.Aiagent.dto;
 
-import com.genai.java.spring.aiagent.agent.records.Plan;
+
+import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
