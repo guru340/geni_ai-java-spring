@@ -250,7 +250,7 @@ public class AIProviderConfig {
     @Bean("googleAIChatClientVision")
     ChatClient GoogleAIModelAgentVision(GoogleGenAiChatModel googleGenAiChatModel){
     return ChatClient.builder(googleGenAiChatModel)
-            .defaultOptions((ChatOptions.Builder) ChatOptions.builder().model(openAIVisionModel).build())
+            .defaultOptions( ChatOptions.builder().model(openAIVisionModel))
 
             .build();
     }
