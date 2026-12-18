@@ -96,10 +96,10 @@ public class AIProviderConfig {
     @Bean("queryExpanderChatClientBuilder")
     ChatClient.Builder queryExpanderChatClientBuilder(GoogleGenAiChatModel openAiChatModel) {
         return ChatClient.builder(openAiChatModel)
-                .defaultOptions((ChatOptions.Builder) GoogleGenAiChatOptions.builder()
+                .defaultOptions( GoogleGenAiChatOptions.builder()
                         .temperature(0.0) // deterministic rewrite
                         .maxTokens(256) // short paraphrases
-                        .build());
+                        );
     }
 
     @Bean
