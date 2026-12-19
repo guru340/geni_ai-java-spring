@@ -43,7 +43,7 @@ app:
       keep-seprator: true
     pdf:                      # now nested under rag
       mode: page # paragraph
-      path: classpath:rag/qa-over-internal-docs/*.pdf
+      path: file:src/main/resources/rag/qa-over-internal-docs/*.pdf
       page-per-document: 1   # "pages", not "page"
       left-alignment: true
       number-of-top-text-lines-to-delete: 0
