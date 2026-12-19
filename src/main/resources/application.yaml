@@ -10,7 +10,7 @@ app:
       temperature: 0.2
     upload-dir: src/main/resources/agent.diagram
     posture-tool:
-      url: http://localhost:8083/api/posture/{id}
+      url: http://localhost:8081/api/posture/{id}
       env: prod
     web-tool:
       topK: 5

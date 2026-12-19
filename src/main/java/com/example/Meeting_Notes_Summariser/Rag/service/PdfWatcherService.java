@@ -82,13 +82,39 @@ public class PdfWatcherService implements SmartLifecycle {
     }
 
     private Path resolveWatchedDir() {
-        // ragConfig.getPdf().getPath() is like: file:./rag/qa-over-internal-docs/*.pdf
-        String pattern = ragConfig.getPdf().getPath().replaceFirst("^file:", "");
-        Path path = java.nio.file.Paths.get(pattern).toAbsolutePath().normalize();
-        // If a glob is present, watch its parent; otherwise if a file is given, watch its parent
-        if (pattern.contains("*") || !java.nio.file.Files.isDirectory(path)) {
-            return path.getParent();
+        String pattern = ragConfig.getPdf().getPath()
+                .replaceFirst("^file:", "")
+                .trim();
+
+        // Remove wildcard before converting to Path
+        if (pattern.contains("*")) {
+            int lastSeparator = Math.max(
+                    pattern.lastIndexOf('/'),
+                    pattern.lastIndexOf('\\')
+            );
+
+            pattern = lastSeparator >= 0
+                    ? pattern.substring(0, lastSeparator + 1)
+                    : ".";
         }
+
+        Path path = Path.of(pattern)
+                .toAbsolutePath()
+                .normalize();
+
+        // If a specific PDF file is provided, watch its parent
+        if (java.nio.file.Files.isRegularFile(path)
+                || (!java.nio.file.Files.exists(path)
+                && pattern.toLowerCase(Locale.ROOT).endsWith(".pdf"))) {
+            path = path.getParent();
+        }
+
+        if (path == null || !java.nio.file.Files.isDirectory(path)) {
+            throw new IllegalArgumentException(
+                    "PDF watch directory does not exist: " + path
+            );
+        }
+
         return path;
     }
 
