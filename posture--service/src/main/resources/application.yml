@@ -4,10 +4,23 @@ server:
 spring:
   application:
     name: posture--service
+
   datasource:
-      url: jdbc:postgresql://localhost:5433/postgres?currentSchema=public&binaryTransfer=true&reWriteBatchedInserts=true&stringtype=unspecified
-      username: postgres
-      password: postgres
+    url: jdbc:postgresql://localhost:5433/postgres?currentSchema=public&binaryTransfer=true&reWriteBatchedInserts=true&stringtype=unspecified&tcpKeepAlive=true
+    username: postgres
+    password: postgres
+
+    hikari:
+      pool-name: PgVectorHikariPool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      keepalive-time: 60000
+      connection-timeout: 30000
+      validation-timeout: 5000
+
+
   jpa:
     defer-datasource-initialization: true
     hibernate:
@@ -15,24 +28,15 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
   sql:
     init:
       mode: always
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/data.sql
 
-  hikari:
-    pool-name: PgVectorHikariPool
-    maximum-pool-size: 10
-    minimum-idle: 2
-    idle-timeout: 300000
-    max-lifetime: 1800000
-    keepalive-time: 120000
-    connection-timeout: 30000
-    validation-timeout: 5000
-
-
 logging:
   level:
     root: INFO
     com.genai.posture: INFO
+    com.zaxxer.hikari: DEBUG
