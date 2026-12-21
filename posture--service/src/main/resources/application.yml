@@ -21,6 +21,16 @@ spring:
       schema-locations: classpath:db/schema.sql
       data-locations: classpath:db/data.sql
 
+  hikari:
+    pool-name: PgVectorHikariPool
+    maximum-pool-size: 10
+    minimum-idle: 2
+    idle-timeout: 300000
+    max-lifetime: 1800000
+    keepalive-time: 120000
+    connection-timeout: 30000
+    validation-timeout: 5000
+
 
 logging:
   level:
