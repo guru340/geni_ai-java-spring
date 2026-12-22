@@ -191,7 +191,8 @@ public class WebTools {
     }
 
 
-    private Map<String, Object> searchWithTavily(String topic, int topK) throws IOException {
+    private Map<String, Object> searchWithTavily(
+            String topic, int topK) throws IOException {
 
         Map<String, Object> body = Map.of(
                 "query", topic,
@@ -208,12 +209,13 @@ public class WebTools {
                 .uri(this.webToolProperties
                         .getTavilySearch()
                         .getSearchPath())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .headers(headers -> headers.setBearerAuth(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
                 .retrieve()
                 .bodyToMono(
-                        new ParameterizedTypeReference<Map<String, Object>>() {}
+                        new ParameterizedTypeReference<
+                                Map<String, Object>>() {}
                 )
                 .block();
     }
@@ -247,7 +249,7 @@ public class WebTools {
             return false;
         }
     }
-    private String getToken() throws IOException {
+    private String getToken() {
         return tavilyTokenProvider.getAccessTokenValue();
     }
 }

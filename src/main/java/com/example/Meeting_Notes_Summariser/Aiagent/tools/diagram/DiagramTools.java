@@ -13,6 +13,7 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MimeType;
@@ -30,6 +31,9 @@ public class DiagramTools {
     private final ChatClient chatClient;
     private final FileStorageService fileStorageService;
     private final AIAgentConfigData.DiagramToolProperties diagramToolProperties;
+
+    @Value("${spring.ai.google.genai.chat.model-vision}")
+    private String googleVisionModel;
 
     private static final String SYSTEM_PROMPT = """
             You are a vision parser that extracts a software architecture graph from a diagram image.
@@ -58,7 +62,7 @@ public class DiagramTools {
         try{
         log.info("Calling Diagram_extract tool with file : {} and id: {}",extractArgs.fileName(),extractArgs.id());
         var path=fileStorageService.resolve(extractArgs.fileName());
-        var resource=new FileSystemResource(extractArgs.fileName());
+        var resource=new FileSystemResource(path);
         var mime= Files.probeContentType(path);
         var userTexts=buildUserText(extractArgs.hints());
         var chatOptions=getChatOptions();
@@ -73,10 +77,13 @@ public class DiagramTools {
     }
 
     private ChatOptions getChatOptions() {
+        log.info("Using Google Vision Model: {}", googleVisionModel);
         return GoogleGenAiChatOptions.builder()
                 .temperature(diagramToolProperties.getTemperature())
+                .model(googleVisionModel)
                 .responseMimeType("application/json")
                 .build();
+
     }
     private DiagramExtractResult doExtractDiagram(String id, String userText, String mime, FileSystemResource resource, ChatOptions chatOptions) {
         return chatClient.prompt()
