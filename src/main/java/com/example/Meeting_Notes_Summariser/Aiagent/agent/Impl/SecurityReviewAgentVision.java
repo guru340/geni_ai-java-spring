@@ -22,6 +22,7 @@ import org.springframework.ai.model.tool.ToolExecutionResult;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
+@ConditionalOnProperty(prefix = "app",name="agent.use-chain-workflow",havingValue = "false",matchIfMissing = true)
 public class SecurityReviewAgentVision implements SecurityReviewAgent {
     private final ToolResponseParser toolResponseParser;
     private final ChatClient chatClient;
@@ -42,7 +44,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
    private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=4; //keep follow-ups tight
 
     public SecurityReviewAgentVision(ToolResponseParser toolResponseParser,
-                                     @Qualifier("googleAIAgentChatClient") ChatClient chatClient,
+                                     @Qualifier("googleAIChatClientVision") ChatClient chatClient,
                                      DiagramTools diagramTools,
                                      PostureTools postureTools,
                                      WebTools webTools,
@@ -248,7 +250,19 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     }
 
     @Override
-    public List<Message> followUp(String reviewId, String question) {
+    public String followUp(String reviewId, String question) {
+        var messages = getMessagesForFollowUp(question);
+        //Use user-controlled tool execution
+        var toolCallingChatOptions = getToolCallingChatOptions(followUpTools);
+        var prompt = new Prompt(messages, toolCallingChatOptions);
+        var chatResponse = getChatResponse(reviewId, prompt);
+        prompt = executeToolCalls(reviewId, chatResponse, prompt, toolCallingChatOptions, MAX_TOOL_CALL_STEPS_FOLLOW_UP);
+        //Final answer
+        log.info("Returning follow up result with final prompt: {}", prompt.getInstructions());
+        return getChatContent(reviewId, new Prompt(prompt.getInstructions(), toolCallingChatOptions));
+    }
+
+    private List<Message> getMessagesForFollowUp(String question) {
         var messages = new ArrayList<Message>();
         messages.add(new SystemMessage("""
                 You are answering a follow-up about the SAME architecture review as before.

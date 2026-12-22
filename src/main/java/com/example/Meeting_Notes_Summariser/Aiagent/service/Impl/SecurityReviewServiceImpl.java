@@ -79,6 +79,9 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
                     """.formatted(e.getToolName(), e.getCodeError()));
 
         }catch (Exception e){
+            log.error("Security review failed for reviewId={}",
+                    state.getId(), e);
+
             state.updateStatus(ReviewStatus.ERROR);
             state.setErrorMessage("Unknown exception :" + e.getMessage());
         }

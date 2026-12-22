@@ -6,6 +6,7 @@ app:
   ai:
     provider: google-genai
   agent:
+    use-chain-workflow: true
     diagram-tool:
       temperature: 0.2
     upload-dir: src/main/resources/agent.diagram
