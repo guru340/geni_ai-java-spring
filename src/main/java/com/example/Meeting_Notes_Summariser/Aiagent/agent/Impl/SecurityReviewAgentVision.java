@@ -9,6 +9,7 @@ import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutio
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.posture.PostureTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.rag.RagTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.web.WebTools;
+import org.springframework.ai.chat.client.AdvisorParams;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.*;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +41,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     private final ToolCallback[] allTools;
     private final ToolCallback[] followUpTools;
 
-   private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=6;
+   private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=10;
    private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=4; //keep follow-ups tight
 
     public SecurityReviewAgentVision(ToolResponseParser toolResponseParser,
@@ -86,7 +87,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     }
 
     private String getChatContent(String id, Prompt prompt) {
-        return chatClient.prompt(prompt)
+        return chatClient.prompt(singleSystem(prompt))
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
                 .call()
                 .content();
@@ -154,7 +155,8 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
 
     }
     private ChatResponse getChatResponse(String id, Prompt prompt) {
-        return chatClient.prompt(prompt)
+        return chatClient.prompt(singleSystem(prompt))
+                .advisors(AdvisorParams.toolCallingAdvisorAutoRegister(false))
                 .advisors(a->a.param(ChatMemory.CONVERSATION_ID,id))
                 .call()
                 .chatResponse();
@@ -246,7 +248,9 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
                 .user(goal)
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
                 .call()
-                .entity(Plan.class);
+                .entity(Plan.class, spec -> spec
+                        .useProviderStructuredOutput()
+                        .validateSchema());
     }
 
     @Override
@@ -272,6 +276,25 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
                 """));
         messages.add(new UserMessage(question));
         return messages;
+    }
+
+    private Prompt singleSystem(Prompt prompt) {
+        String system = prompt.getInstructions().stream()
+                .filter(m -> m.getMessageType() == MessageType.SYSTEM)
+                .map(Message::getText)
+                .collect(Collectors.joining("\n\n"));
+
+        List<Message> messages = new ArrayList<>();
+        if (!system.isEmpty()) {
+            messages.add(new SystemMessage(system));
+        }
+        prompt.getInstructions().stream()
+                .filter(m -> m.getMessageType() != MessageType.SYSTEM)
+                .forEach(messages::add);
+
+        log.info("Sending message types: {}",
+                messages.stream().map(Message::getMessageType).toList());
+        return new Prompt(messages, prompt.getOptions());
     }
 }
 

@@ -60,7 +60,7 @@ public class AIProviderConfig {
     @Value("classpath:/templates/prompt-chat-memory-system-prompt.st")
     private Resource promptChatMemorySystemPrompt;
 
-    @Value("{spring.ai.google.genai.chat.model-vision}")
+    @Value("${spring.ai.google.genai.chat.model-vision}")
     private String openAIVisionModel;
 
     @Bean("chatMemoryVectorStore")
