@@ -6,6 +6,7 @@ import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.CitationPos
 import com.example.Meeting_Notes_Summariser.Rag.config.postprocessor.NeighbourStitchPostProcessor;
 import com.example.Meeting_Notes_Summariser.Rag.config.preprocessoer.DomainSynonymTransformer;
 import com.example.Meeting_Notes_Summariser.Rag.rerank.processor.RerankPostProcessor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMemoryAdvisor;
@@ -45,6 +46,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 
+@Slf4j
 @Configuration
 public class AIProviderConfig {
 
@@ -249,10 +251,12 @@ public class AIProviderConfig {
 
     @Bean("googleAIChatClientVision")
     ChatClient GoogleAIModelAgentVision(GoogleGenAiChatModel googleGenAiChatModel){
+        log.info("Gemini vision model = [{}]", openAIVisionModel);
     return ChatClient.builder(googleGenAiChatModel)
             .defaultOptions( GoogleGenAiChatOptions.builder().model(openAIVisionModel).temperature(0.2))
 
             .build();
+
     }
 
     @Bean("googleAIAgentChatClient")
