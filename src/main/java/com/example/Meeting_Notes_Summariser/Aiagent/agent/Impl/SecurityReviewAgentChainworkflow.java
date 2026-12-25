@@ -2,6 +2,7 @@ package com.example.Meeting_Notes_Summariser.Aiagent.agent.Impl;
 
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.DiagramTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
@@ -64,7 +65,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     }
 
     @Override
-    public String execute(ReviewState reviewState) {
+    public AgentRunResult execute(ReviewState reviewState) {
        var plan=getPlan(reviewState.getFileName(),reviewState.getId());
        log.info("Received following plan from model :{}",plan);
 

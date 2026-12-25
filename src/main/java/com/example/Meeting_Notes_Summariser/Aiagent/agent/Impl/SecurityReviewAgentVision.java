@@ -3,6 +3,7 @@ package com.example.Meeting_Notes_Summariser.Aiagent.agent.Impl;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.util.ToolResponseParser;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.DiagramTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
@@ -58,7 +59,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     }
 
     @Override
-    public String execute( ReviewState reviewState) {
+    public AgentRunResult execute(ReviewState reviewState) {
         // 1.)Plan
         var plan=getPlan(reviewState.getFileName(),reviewState.getId());
         log.info("Received following plan from model: {}",  plan);
@@ -69,7 +70,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
         ChatResponse chatResponse = getChatResponse(reviewState.getId(), prompt);
         prompt = executeToolCalls(reviewState.getId(), chatResponse, prompt, toolCallingChatOptions, MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
         //Ask for the final report
-        return getFinalReport(reviewState.getId(),prompt);
+        return new AgentRunResult(getFinalReport(reviewState.getId(),prompt),false,true);
     }
 
     private String getFinalReport(String id, Prompt prompt) {
