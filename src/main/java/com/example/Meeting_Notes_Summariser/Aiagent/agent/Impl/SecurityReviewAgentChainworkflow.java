@@ -2,16 +2,14 @@ package com.example.Meeting_Notes_Summariser.Aiagent.agent.Impl;
 
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewCheckPoint;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewStatus;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.*;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.DiagramTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.posture.PostureTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.rag.RagTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.web.WebTools;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +30,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -51,6 +50,8 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     private final ToolCallback[] followUpTools;
     private final PromptSerializer promptSerializer;
     private static  final int MAX_RETRIES=5;
+
+    public static final String DIAGRAM_EXTRACT="diagram_extract";
 
     private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=2;
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
@@ -118,7 +119,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
                 case AFTER_POSTURE -> {
                     // Execute rag group
-                    prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(asyncEvidenceTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                    prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(ragTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
                     reviewState.setCheckpoint(ReviewCheckPoint.AFTER_ASYNC_EVIDENCES);
                     setPromptSnapshot(reviewState, prompt);
                     // Continue with WEB execution
@@ -126,7 +127,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
                 case AFTER_ASYNC_EVIDENCES -> {
                     // Gate: pause for final report approval before marking DONE
-                    reviewState.setCheckpoint(ReviewCheckpoint.BEFORE_FINAL_APPROVAL);
+                    reviewState.setCheckpoint(ReviewCheckPoint.BEFORE_FINAL_APPROVAL);
                     // Generate preview report for approval
                     String reportPreview = getFinalReport(reviewState.getId(), prompt);
                     reviewState.updateReportMarkdown(reportPreview);
@@ -169,11 +170,51 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 //
 //        return new AgentRunResult(getFinalReport(reviewState.getId(),prompt),false,true);
     }
+
+    private Map<String, Object> buildDiagramPayload(Prompt prompt) {
+        var payload= new  LinkedHashMap<String ,Object>();
+
+        for(Message message:prompt.getInstructions()){
+            if (message instanceof  ToolResponseMessage toolResponseMessage){
+                for(var response:toolResponseMessage.getResponses()){
+                    if (DIAGRAM_EXTRACT.equals(response.name())){
+                        try {
+                            var data=objectMapper.readValue(response.responseData(),
+                                    new TypeReference<Map<String,Object>>() {});
+                            payload.putAll(data);
+                        } catch (JsonProcessingException e) {
+                            log.warn("Failed to parse diagram extraction payload: {}",e.getMessage());
+                        }
+                    }
+                }
+            }
+        }
+
+        if(payload.isEmpty()){
+            payload.put("status","diagram extraction pending!");
+        }
+
+        return payload;
+    }
+
     /**
      * Pause execution for human approval and return paused result with pending approval info.
      */
     private AgentRunResult pauseForHuman(ReviewState reviewState, String message, Map<String, Object> payload) {
+        reviewState.updateStatus(ReviewStatus.PENDING_APPROVAL_DIAGRAM_EXTRACT);
+        if (reviewState.getCheckpoint()==ReviewCheckPoint.BEFORE_FINAL_APPROVAL){
+            reviewState.updateStatus(ReviewStatus.PENDING_APPROVAL_FINAL_REPORT);
+        }
 
+        PendingApproval pendingApproval=PendingApproval.builder()
+                .type(reviewState.getCheckpoint()==ReviewCheckPoint.BEFORE_DIAGRAM_APPROVAL
+                ? ApprovalType.DIAGRAM_CONFIRMATION : ApprovalType.FINAL_REPORT_APPROVAL)
+                .message(message)
+                .payload(payload).build();
+
+        reviewState.setPendingApproval(pendingApproval);
+        log.info("Pausing execution at checkpoint ={} for human approval ",reviewState.getCheckpoint());
+        return AgentRunResult.paused(null);
     }
 
     private Prompt runToolGroup(String conversationId, Prompt startingPrompt, ToolCallingChatOptions toolCallingChatOptions, int maxSteps) {
