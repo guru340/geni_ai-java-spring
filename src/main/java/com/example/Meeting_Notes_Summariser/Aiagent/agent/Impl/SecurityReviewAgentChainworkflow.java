@@ -88,7 +88,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
                     reviewState.setPlan(plan);
                     prompt = new Prompt(getMessages(plan));
                     reviewState.setCheckpoint(ReviewCheckPoint.AFTER_PLAN);
-                    reviewState.setPromptSnapshot(promptSerializer.serialize(prompt,reviewState.getId(),reviewState.getCheckpoint().name()));
+                    setPromptSnapshot(reviewState,prompt);
                     // Continue loop to next checkpoint
                 }
 
@@ -430,6 +430,12 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
         log.info("Sending message types: {}",
                 messages.stream().map(Message::getMessageType).toList());
         return new Prompt(messages, prompt.getOptions());
+    }
+
+    private void setPromptSnapshot(ReviewState reviewState, Prompt prompt) {
+        reviewState.setPromptSnapshot(promptSerializer.serialize(prompt, reviewState.getId(),
+                reviewState.getCheckpoint().name()));
+
     }
 }
 
