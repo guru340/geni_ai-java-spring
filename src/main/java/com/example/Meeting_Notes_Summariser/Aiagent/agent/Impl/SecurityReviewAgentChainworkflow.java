@@ -3,7 +3,9 @@ package com.example.Meeting_Notes_Summariser.Aiagent.agent.Impl;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewCheckPoint;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewStatus;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.DiagramTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
@@ -69,21 +71,103 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
     @Override
     public AgentRunResult execute(ReviewState reviewState) {
-       var plan=getPlan(reviewState.getFileName(),reviewState.getId());
-       log.info("Received following plan from model :{}",plan);
+        //        Initialize checkpoint if null
+        if(reviewState.getCheckpoint()==null){
+            reviewState.setCheckpoint(ReviewCheckPoint.INIT);
+        }
 
-       var message=getMessages(plan);
-        Prompt prompt=new Prompt(message);
+//        Load or create prompt snapshot
+        Prompt prompt=reviewState.hasPromptSnapshot() ? promptSerializer.deserialize(reviewState.getPromptSnapshot())
+                :new Prompt("");
 
-        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(diagramTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+        while (true) {
+            switch (reviewState.getCheckpoint()) {
+                case INIT -> {
+                    var plan = getPlan(reviewState.getFileName(), reviewState.getId());
+                    log.info("Received following plan from model: {}", plan);
+                    reviewState.setPlan(plan);
+                    prompt = new Prompt(getMessages(plan));
+                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_PLAN);
+                    reviewState.setPromptSnapshot(promptSerializer.serialize(prompt,reviewState.getId(),reviewState.getCheckpoint().name()));
+                    // Continue loop to next checkpoint
+                }
 
-        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(postureTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                case AFTER_PLAN -> {
+                    // Execute diagram group (may make multiple tool calls until the model is satisfied)
+                    prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(diagramTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                    reviewState.setCheckpoint(ReviewCheckPoint.BEFORE_DIAGRAM_APPROVAL);
+                    setPromptSnapshot(reviewState, prompt);
+                    // Gate: pause for human approval
+                    return pauseForHuman(reviewState, "Confirm extracted services/edges from diagram", buildDiagramPayload(prompt));
+                }
 
-        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(ragTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                case BEFORE_DIAGRAM_APPROVAL -> {
+                    // Human approved or auto-continue. Move to next stage
+                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_DIAGRAM);
+                    setPromptSnapshot(reviewState, prompt);
+                    // Continue with posture execution
+                }
 
-        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(webTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                case AFTER_DIAGRAM -> {
+                    // Execute posture group
+                    prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(postureTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_POSTURE);
+                    setPromptSnapshot(reviewState, prompt);
+                    // Continue with RAG execution
+                }
 
-        return new AgentRunResult(getFinalReport(reviewState.getId(),prompt),false,true);
+                case AFTER_POSTURE -> {
+                    // Execute rag group
+                    prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(asyncEvidenceTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_ASYNC_EVIDENCES);
+                    setPromptSnapshot(reviewState, prompt);
+                    // Continue with WEB execution
+                }
+
+                case AFTER_ASYNC_EVIDENCES -> {
+                    // Gate: pause for final report approval before marking DONE
+                    reviewState.setCheckpoint(ReviewCheckpoint.BEFORE_FINAL_APPROVAL);
+                    // Generate preview report for approval
+                    String reportPreview = getFinalReport(reviewState.getId(), prompt);
+                    reviewState.updateReportMarkdown(reportPreview);
+                    AgentRunResult agentRunResult = pauseForHuman(reviewState, "Approve final security review report",
+                            Map.of("reportPreview", reportPreview));
+                    setPromptSnapshot(reviewState, prompt);
+                    return agentRunResult;
+                }
+
+                case BEFORE_FINAL_APPROVAL -> {
+                    // Human approved final report. Mark as DONE
+                    String report = reviewState.getReportMarkdown() != null ? reviewState.getReportMarkdown()
+                            : getFinalReport(reviewState.getId(), prompt);
+                    reviewState.updateReportMarkdown(report);
+                    reviewState.setCheckpoint(ReviewCheckPoint.DONE);
+                    reviewState.updateStatus(ReviewStatus.DONE);
+                    return AgentRunResult.done(report);
+                }
+
+                default -> {
+                    log.warn("Unknown checkpoint: {}", reviewState.getCheckpoint());
+                    return AgentRunResult.continueRunning();
+                }
+            }
+
+        }
+//       var plan=getPlan(reviewState.getFileName(),reviewState.getId());
+//       log.info("Received following plan from model :{}",plan);
+//
+//       var message=getMessages(plan);
+//        Prompt prompt=new Prompt(message);
+//
+//        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(diagramTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+//
+//        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(postureTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+//
+//        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(ragTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+//
+//        prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(webTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+//
+//        return new AgentRunResult(getFinalReport(reviewState.getId(),prompt),false,true);
     }
 
     private Prompt runToolGroup(String conversationId, Prompt startingPrompt, ToolCallingChatOptions toolCallingChatOptions, int maxSteps) {
