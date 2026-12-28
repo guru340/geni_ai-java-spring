@@ -169,6 +169,12 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 //
 //        return new AgentRunResult(getFinalReport(reviewState.getId(),prompt),false,true);
     }
+    /**
+     * Pause execution for human approval and return paused result with pending approval info.
+     */
+    private AgentRunResult pauseForHuman(ReviewState reviewState, String message, Map<String, Object> payload) {
+
+    }
 
     private Prompt runToolGroup(String conversationId, Prompt startingPrompt, ToolCallingChatOptions toolCallingChatOptions, int maxSteps) {
         Prompt prompt = new Prompt(startingPrompt.getInstructions(), toolCallingChatOptions);
