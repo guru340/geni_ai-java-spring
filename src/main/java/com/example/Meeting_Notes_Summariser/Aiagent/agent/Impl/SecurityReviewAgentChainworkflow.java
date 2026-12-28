@@ -4,6 +4,7 @@ import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
+import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.DiagramTools;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.posture.PostureTools;
@@ -46,16 +47,18 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     private final ToolCallback[] ragTools;
     private final ToolCallback[] webTools;
     private final ToolCallback[] followUpTools;
+    private final PromptSerializer promptSerializer;
+    private static  final int MAX_RETRIES=5;
 
+    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=2;
+    private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
 
-    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=6;
-    private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=4;
-
-    public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools, @Value("${spring.ai.google.genai.chat.model}") String model) {
+    public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools, @Value("${spring.ai.google.genai.chat.model}") String model, PromptSerializer promptSerializer) {
         this.chatClient = chatClient;
         this.objectMapper = objectMapper;
         this.ragTools = ToolCallbacks.from(ragTools);
         this.webTools = ToolCallbacks.from(webTools);
+        this.promptSerializer = promptSerializer;
 
         this.toolCallingManager = ToolCallingManager.builder().build();
         this.diagramTools = ToolCallbacks.from(diagramTools);
@@ -80,7 +83,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
         prompt=runToolGroup(reviewState.getId(),prompt,getToolChatOptions(webTools),MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
 
-        return getFinalReport(reviewState.getId(),prompt);
+        return new AgentRunResult(getFinalReport(reviewState.getId(),prompt),false,true);
     }
 
     private Prompt runToolGroup(String conversationId, Prompt startingPrompt, ToolCallingChatOptions toolCallingChatOptions, int maxSteps) {
@@ -188,7 +191,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     }
 
     private Plan getPlan(String fileName, String id) {
-        String goal = """
+        StringBuilder  goal = new StringBuilder("""
                 Task: Review security risks for the uploaded architecture diagram (fileName=%s, id=%s).
                 Follow this MANDATORY ORDER when planning (no tool calls in this message):
                 1) Extract the diagram structure (diagram_extract).
@@ -196,8 +199,8 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
                 3) Retrieve internal policy snippets relevant to the *posture findings* and diagram (rag_query).
                 4) Fetch OWASP/NIST/CWE guidance for the same topics (web_search).
                 5) Synthesize the final report (synthesize).
-                Return ONLY JSON matching {"steps":[...]} with toolHint and targets. Do NOT place rag_query or web_search before security_posture.
-                """.formatted(fileName, id);
+                Return ONLY valid JSON matching {"steps":[...]} with toolHint and targets. Do NOT place rag_query or web_search before security_posture.
+                """.formatted(fileName, id));
 
         String system = """
                 You are planning a security architecture review. Produce a 3–5 step JSON plan.
@@ -223,18 +226,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
                   {"step":5,"goal":"...","toolHint":"","targets":[]}
                 ]}
 
-                You MUST NOT produce a final or interim textual answer until you have:
-                1) called diagram_extract once;
-                2) called security_posture for each target service that are defined in step with targets; Do not call security posture more than once for the same service
-                3) called rag_query for selected topics;
-                4.) called web_search for selected topics;
-                Then produce the report. If any tool is unavailable, say which one and stop.
-
-                You must not return more than one tool calling request for each step! But keep your tool call requests in a list and return
-                If you have a list of information that requires multiple tool calls, pass all the information back to allow calling
-                the tools in a loop once and get all tool calling results back at once.
-                For rag_query and web_query never send a multi-topic query in a single text, return a list of strings so that
-                each of the elements in list will trigger a tool call in a loop on application layer.
+                CRITICAL: Ensure all JSON is properly closed. Each object must end with }. Each array must end with ].
 
                 Rules:
                 - Node types can be one of service|client|database|message_broker|topic|redis
@@ -249,13 +241,33 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
                 - Targets is an array of ids or topic hints; "file:<fileName>" for the diagram step.
                 - No prose; JSON only.
                 """;
+        // Retry logic for malinformed LLM Responses
+        for(int attempt=1;attempt <=MAX_RETRIES;attempt++){
+            try {
+                log.debug("Attempt {}/{} to get plan for id={}",attempt,MAX_RETRIES,id);
+                Plan plan=chatClient.prompt()
+                        .system(system)
+                        .user(goal.toString())
+                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                        .call()
+                        .entity(Plan.class);
 
-        return chatClient.prompt()
-                .system(system)
-                .user(goal)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
-                .call()
-                .entity(Plan.class);
+                log.info("Sucessfully received plan for id={} on attempt={}",id,attempt);
+                return plan;
+            } catch (Exception e) {
+                log.warn("Failed to parse plan on attempt{}:{}",attempt,e.getMessage());
+                if (attempt==MAX_RETRIES){
+                    log.error("All {} attempts to get plan failed for id={}",MAX_RETRIES,id);
+                    throw new RuntimeException("Failed to generate vaild plan after "+MAX_RETRIES+"attempts",e);
+                }
+
+//                Add retry instructions for next attempt
+                goal.append("\n\nIMPORTANT: Previous response was malformed JSON."+
+                        "Ensure ALL brackets set braces are properly closed");
+            }
+        }
+
+        throw new RuntimeException("Unexcepted error in getPlan retry logic");
     }
 
     private List<Message> getMessages(Plan plan) {
@@ -336,3 +348,18 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
         return new Prompt(messages, prompt.getOptions());
     }
 }
+
+
+//Removed Prompt
+/*You MUST NOT produce a final or interim textual answer until you have:
+                1) called diagram_extract once;
+                2) called security_posture for each target service that are defined in step with targets; Do not call security posture more than once for the same service
+                3) called rag_query for selected topics;
+                4.) called web_search for selected topics;
+                Then produce the report. If any tool is unavailable, say which one and stop.
+
+                You must not return more than one tool calling request for each step! But keep your tool call requests in a list and return
+                If you have a list of information that requires multiple tool calls, pass all the information back to allow calling
+                the tools in a loop once and get all tool calling results back at once.
+                For rag_query and web_query never send a multi-topic query in a single text, return a list of strings so that
+                each of the elements in list will trigger a tool call in a loop on application layer.*/
