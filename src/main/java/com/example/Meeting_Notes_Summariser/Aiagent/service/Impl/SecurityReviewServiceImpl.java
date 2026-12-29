@@ -4,6 +4,7 @@ import com.example.Meeting_Notes_Summariser.Aiagent.Mapper.ReviewStateMapper;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.Impl.ReviewStateRepoImpl;
 import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.ReviewStateRepo;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewDto;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewStatus;
@@ -76,10 +77,21 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         try {
             log.info("Starting Security review agent for reviewId={} on file={}",state.getId(),state.getFileName());
             state.updateStatus(ReviewStatus.RUNNING);
-            String report=securityReviewAgent.execute(state);
-            log.info("Final report:{}",report);
-            state.updateReportMarkdown(report);
-            state.updateStatus(ReviewStatus.DONE);
+            saveReviewState(state);
+
+            AgentRunResult result=securityReviewAgent.execute(state);
+            if (result.isPaused()){
+                log.info("Agent paused at checkpoint={} for human approval",state.getCheckpoint());
+//                Status already set by the Agent
+                saveReviewState(state);
+                return state;
+            }
+            if (result.isDone()){
+                log.info("Agent Completed with final report for reviewId={}",state.getId());
+                state.updateReportMarkdown(result.report());
+                state.updateStatus(ReviewStatus.DONE);
+                saveReviewState(state);
+            }
         } catch (ToolExecutionException e) {
             state.updateStatus(ReviewStatus.ERROR);
             state.setErrorMessage("""
@@ -88,6 +100,8 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
                     **Error:** %s  
                     Try again after fixing the issue (e.g., verify the file exists and is readable).
                     """.formatted(e.getToolName(), e.getCodeError()));
+            log.error("Tool Execution error review id={}:{}",state.getId(),e.getMessage(),e);
+            saveReviewState(state);
 
         }catch (Exception e){
             log.error("Security review failed for reviewId={}",
@@ -129,7 +143,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         }
     }
 
-    private Object loadReviewState(String id) {
+    private ReviewState loadReviewState(String id) {
         try {
             return  reviewStateRepo.getReviewStateById(id);
         }catch (EmptyResultDataAccessException e){

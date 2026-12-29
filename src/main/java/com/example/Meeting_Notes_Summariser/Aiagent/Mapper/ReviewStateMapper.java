@@ -15,7 +15,10 @@ public class ReviewStateMapper {
                 .errorMessage(reviewState.getErrorMessage())
                 .createdAt(reviewState.getCreatedAt())
                 .updatedAt(reviewState.getUpdatedAt())
-
+                .approvalHistory(reviewState.getApprovalHistory())
+                .checkpoint(reviewState.getCheckpoint())
+                .pendingApproval(reviewState.getPendingApproval())
+                .promptHistory(reviewState.getPromptHistory())
                 .build();
     }
 

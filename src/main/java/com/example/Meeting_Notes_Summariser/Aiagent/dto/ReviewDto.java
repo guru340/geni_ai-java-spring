@@ -21,7 +21,8 @@ public class ReviewDto {
     private String errorMessage;   // set when ERROR
     private Instant createdAt;
     private Instant updatedAt;
-
+    private ReviewCheckPoint checkpoint;
+    private PendingApproval pendingApproval;
     /**
      * History of prompt snapshots by checkpoint name (for audit trail)
      * Key: checkpoint name (e.g., "AFTER_PLAN", "BEFORE_DIAGRAM_APPROVAL")
