@@ -10,13 +10,19 @@ import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.SecurityReviewService;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
 import com.fasterxml.jackson.core.JsonProcessingException;
+
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.*;
@@ -166,12 +172,13 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         }
 
 
-        checkStatusForApprovalOrRejection(approvalType, state);
+
 
         recordApprovalIntoState(id, approvalRequest, approvalType, state);
 
         if (!approvalRequest.approved()) {
             // Rejection: save state and mark as rejected
+            checkStatusForApproval(approvalType, state);
             state.updateStatus(ReviewStatus.REJECTED);
             state.clearPendingApproval();
             saveReviewState(state);
@@ -193,4 +200,78 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         log.info("Approval granted for reviewId={}, resuming execution", id);
         executeExisting(id);
     }
+
+
+
+    private void recordApprovalIntoState(String id, ApprovalRequest approvalRequest, ApprovalType approvalType, ReviewState state) {
+        ApprovalRequestData approvalRequestData=ApprovalRequestData.builder()
+                .approved(approvalRequest.approved())
+                .note(approvalRequest.note())
+                .edits(approvalRequest.edits())
+                .approvedAt(Instant.now())
+                .checkpointName(state.getCheckpoint().name())
+                .build();
+
+        state.recordApproval(approvalType,approvalRequestData);
+        log.info("Recorded approval for reviewId={} type={} approved={}",id,approvalType,approvalRequest.approved());
+    }
+
+    private void checkStatusForApproval(ApprovalType approvalType, ReviewState state) {
+        if (approvalType==ApprovalType.DIAGRAM_CONFIRMATION && state.getStatus() !=ReviewStatus.PENDING_APPROVAL_DIAGRAM_EXTRACT){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"To reject a diagram review"+
+                    "status must be "+ReviewStatus.PENDING_APPROVAL_DIAGRAM_EXTRACT.name());
+        }
+
+        if (approvalType==ApprovalType.FINAL_REPORT_APPROVAL && state.getStatus() !=ReviewStatus.PENDING_APPROVAL_FINAL_REPORT){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"To reject a bad diagram"+
+                    "status must be "+ReviewStatus.PENDING_APPROVAL_FINAL_REPORT.name());
+        }
+
+    }
+
+    /**
+     * Apply human edits to the current prompt
+     * Edits are merged as new UserMessages to maintain context history
+     */
+    private void applyEditsToPrompt(ReviewState state, Map<String, Object> edits) {
+
+        try {
+            // Deserialize current prompt
+            Prompt prompt = promptSerializer.deserialize(state.getPromptSnapshot());
+            List<Message> messages = new ArrayList<>(prompt.getInstructions());
+
+            //Built edit message summarizing the changes
+            StringBuilder editSummary = new StringBuilder("**Human Edits Applied**\n");
+            for (Map.Entry<String, Object> edit: edits.entrySet()) {
+                editSummary.append(String.format("- %s: %s\n", edit.getKey(), edit.getValue()));
+            }
+
+            // Append edit message to conversation
+            messages.add(new UserMessage(editSummary.toString()));
+
+            Prompt updatedPrompt = new Prompt(messages);
+            String updatedSnapshot = promptSerializer.serialize(
+                    updatedPrompt,
+                    state.getId(),
+                    state.getCheckpoint().name());
+
+            state.setPromptSnapshot(updatedSnapshot);
+            log.info("Applied {} edits to prompt for reviewId={}", edits.size(), state.getId());
+        } catch (Exception e) {
+            log.error("Failed to apply edits to prompt for reviewId={}: {}", state.getId(), e.getMessage(), e);
+            throw new RuntimeException("Failed to apply approval edits", e);
+        }
+
+    }
+
+    private void executeExisting(String id) {
+        ReviewState state=loadReviewState(id);
+        if (state!=null){
+            executor.execute(()->runAgent(state));
+        }else {
+            log.warn("ReviewState not found for id: {}",id);
+        }
+
+    }
+
 }
