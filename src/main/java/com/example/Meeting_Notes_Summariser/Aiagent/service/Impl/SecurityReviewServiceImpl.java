@@ -2,14 +2,19 @@ package com.example.Meeting_Notes_Summariser.Aiagent.service.Impl;
 
 import com.example.Meeting_Notes_Summariser.Aiagent.Mapper.ReviewStateMapper;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
+import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.Impl.ReviewStateRepoImpl;
+import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.ReviewStateRepo;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewDto;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewStatus;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.FileStorageService;
+import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.SecurityReviewService;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.exception.ToolExecutionException;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,18 +29,22 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @Component
 public class SecurityReviewServiceImpl implements SecurityReviewService {
     private final Executor executor;
-    private final Map<String,ReviewState> reviewStore=new ConcurrentHashMap<>();
+
     private final FileStorageService fileStorageService;
     private final SecurityReviewAgent securityReviewAgent;
     private final ReviewStateMapper reviewStateMapper;
+    private final ReviewStateRepo reviewStateRepo;
+    private final PromptSerializer promptSerializer;
 
     public SecurityReviewServiceImpl(@Qualifier("traceableAsyncExecutor") Executor executor, FileStorageService fileStorageService,
                                      SecurityReviewAgent securityReviewAgent,
-                                     ReviewStateMapper reviewStateMapper) {
+                                     ReviewStateMapper reviewStateMapper, ReviewStateRepo reviewStateRepo, PromptSerializer promptSerializer) {
         this.executor = executor;
         this.fileStorageService = fileStorageService;
         this.securityReviewAgent = securityReviewAgent;
         this.reviewStateMapper = reviewStateMapper;
+        this.reviewStateRepo = reviewStateRepo;
+        this.promptSerializer = promptSerializer;
     }
 
     @Override
@@ -47,7 +56,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
                 .status(ReviewStatus.QUEUED)
                 .fileName(fileName)
                 .build();
-        reviewStore.put(reviewId,state);
+        saveReviewState(state);
         log.info("Enqueued security review id={} for file={}. Triggering agent!", reviewId, fileName);
         executor.execute(() -> {
             try {
@@ -60,6 +69,8 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
 
         return reviewId;
     }
+
+
 
     private ReviewState runAgent(ReviewState state) {
         try {
@@ -91,15 +102,43 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
 
     @Override
     public ReviewDto getSecurityReview(String id) {
-        var reviewState=reviewStore.get(id);
+        var reviewState=loadReviewState(id);
         if (reviewState==null){
             throw new ResponseStatusException(NOT_FOUND);
         }
         return reviewStateMapper.toDto(reviewState);
     }
+
+
+
     @Override
     public String followUpWithVision(String id, String question) {
 
         return String.valueOf(securityReviewAgent.followUp(id,question));
     }
+
+    private void saveReviewState(ReviewState state) {
+        try {
+            int updated=reviewStateRepo.upsertReviewState(state);
+            if (updated>0){
+                log.info("Saved ReviewState id={} status={} checkpoint={}",state.getId(),state.getStatus(),state.getCheckpoint());
+            }
+        } catch (JsonProcessingException e) {
+            log.error("Failed to SAve ReviewState id={} status={}",state.getId(),e.getMessage(),e);
+            throw new RuntimeException("Failed to persist review state",e);
+        }
+    }
+
+    private Object loadReviewState(String id) {
+        try {
+            return  reviewStateRepo.getReviewStateById(id);
+        }catch (EmptyResultDataAccessException e){
+            log.warn("ReviewState not found for id={}",id);
+            return null;
+        }catch (Exception e){
+            log.error("Failed to load ReviewState={} :{} ",id,e.getMessage(),e);
+            throw new RuntimeException("Failed to load review state",e);
+        }
+    }
+
 }
