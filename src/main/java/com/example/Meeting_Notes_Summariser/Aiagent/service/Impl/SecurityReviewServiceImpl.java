@@ -4,10 +4,7 @@ import com.example.Meeting_Notes_Summariser.Aiagent.Mapper.ReviewStateMapper;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.Impl.ReviewStateRepoImpl;
 import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.ReviewStateRepo;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.AgentRunResult;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewDto;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewState;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewStatus;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.*;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.FileStorageService;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.SecurityReviewService;
@@ -131,6 +128,8 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         return String.valueOf(securityReviewAgent.followUp(id,question));
     }
 
+
+
     private void saveReviewState(ReviewState state) {
         try {
             int updated=reviewStateRepo.upsertReviewState(state);
@@ -155,4 +154,43 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         }
     }
 
+    /**
+     * Handle approval or rejection with optional edits
+     * Records the approval decision, applies edits if approved, and resumes execution
+     */
+    @Override
+    public void approveWithEdits(String id, ApprovalRequest approvalRequest, ApprovalType approvalType) {
+        ReviewState state = loadReviewState(id);
+        if (state == null) {
+            throw new ResponseStatusException(NOT_FOUND, "Review not found");
+        }
+
+
+        checkStatusForApprovalOrRejection(approvalType, state);
+
+        recordApprovalIntoState(id, approvalRequest, approvalType, state);
+
+        if (!approvalRequest.approved()) {
+            // Rejection: save state and mark as rejected
+            state.updateStatus(ReviewStatus.REJECTED);
+            state.clearPendingApproval();
+            saveReviewState(state);
+            log.info("Review id={} rejected at checkpoint={}", id, state.getCheckpoint());
+            return;
+        }
+
+        if (approvalRequest.edits() != null && !approvalRequest.edits().isEmpty()) {
+            applyEditsToPrompt(state, approvalRequest.edits());
+            log.info("Applied edits to prompt for reviewId={}", id);
+        }
+
+        state.archivePromptSnapshot(state.getCheckpoint().name());
+
+        state.clearPendingApproval();
+        saveReviewState(state);
+
+        // Resume execution from next checkpoint
+        log.info("Approval granted for reviewId={}, resuming execution", id);
+        executeExisting(id);
+    }
 }
