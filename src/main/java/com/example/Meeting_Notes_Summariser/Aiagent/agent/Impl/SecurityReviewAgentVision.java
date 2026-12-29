@@ -153,6 +153,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     private void logAndBuild(String type,String code, String message) {
     var ex=new ToolExecutionException(type,code,message);
     log.warn("Tool Execution Failed! {}",ex.getMessage());
+    throw ex;
 
     }
     private ChatResponse getChatResponse(String id, Prompt prompt) {
