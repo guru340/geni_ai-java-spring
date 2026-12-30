@@ -29,10 +29,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -53,7 +50,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
     public static final String DIAGRAM_EXTRACT="diagram_extract";
 
-    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=2;
+    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=5;
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
 
     public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools,  PromptSerializer promptSerializer) {
@@ -227,24 +224,84 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
         return AgentRunResult.paused(null);
     }
 
-    private Prompt runToolGroup(String conversationId, Prompt startingPrompt, ToolCallingChatOptions toolCallingChatOptions, int maxSteps) {
-        Prompt prompt = new Prompt(startingPrompt.getInstructions(), toolCallingChatOptions);
-        ChatResponse chatResponse = getChatResponse(conversationId, prompt);
+    private Prompt runToolGroup(
+            String conversationId,
+            Prompt startingPrompt,
+            ToolCallingChatOptions toolCallingChatOptions,
+            int maxSteps) {
+
+        Prompt prompt = new Prompt(
+                startingPrompt.getInstructions(),
+                toolCallingChatOptions
+        );
+
+        Set<String> allowedTools = toolCallingChatOptions
+                .getToolCallbacks()
+                .stream()
+                .map(tool -> tool.getToolDefinition().name())
+                .collect(Collectors.toSet());
 
         int steps = 0;
+
         ToolExecutionResult toolExecutionResult = null;
 
-        while (chatResponse.hasToolCalls() && steps++ < maxSteps) {
+        while (steps < maxSteps) {
+
+            ChatResponse chatResponse =
+                    getChatResponse(conversationId, prompt);
+
+            if (chatResponse == null || !chatResponse.hasToolCalls()) {
+                break;
+            }
+
+            var requestedTools = chatResponse
+                    .getResult()
+                    .getOutput()
+                    .getToolCalls();
+
+            boolean invalidTool = requestedTools.stream()
+                    .anyMatch(tool -> !allowedTools.contains(tool.name()));
+
+            if (invalidTool) {
+
+                log.warn(
+                        "Model requested tools outside current group: {}. Allowed: {}",
+                        requestedTools.stream()
+                                .map(tool -> tool.name())
+                                .toList(),
+                        allowedTools
+                );
+
+                break;
+            }
+
+            steps++;
+
             log.info("[chain] Executing tool call for group step: {}", steps);
-            toolExecutionResult = toolCallingManager.executeToolCalls(prompt, chatResponse);
+
+            toolExecutionResult = toolCallingManager
+                    .executeToolCalls(prompt, chatResponse);
+
             assertNoToolError(toolExecutionResult);
-            prompt = new Prompt(toolExecutionResult.conversationHistory(), toolCallingChatOptions);
-            chatResponse = getChatResponse(conversationId, prompt);
+
+            prompt = new Prompt(
+                    toolExecutionResult.conversationHistory(),
+                    toolCallingChatOptions
+            );
+
+            // Diagram extraction should execute only once.
+            if (allowedTools.contains(DIAGRAM_EXTRACT)) {
+                break;
+            }
         }
 
-        if (toolExecutionResult != null) {
-            logToolExecutionResults(toolExecutionResult);
+        if (toolExecutionResult == null) {
+            throw new IllegalStateException(
+                    "No tool executed for group: " + allowedTools
+            );
         }
+
+        logToolExecutionResults(toolExecutionResult);
 
         return new Prompt(prompt.getInstructions());
     }
