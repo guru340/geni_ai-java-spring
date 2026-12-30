@@ -1,8 +1,6 @@
 package com.example.Meeting_Notes_Summariser.Aiagent.controller;
 
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.FollowUpRequestDto;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewDto;
-import com.example.Meeting_Notes_Summariser.Aiagent.dto.ReviewStatus;
+import com.example.Meeting_Notes_Summariser.Aiagent.dto.*;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.SecurityReviewService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -51,6 +49,35 @@ public class SecurityReviewController {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Question is required");
         }
         return securityReviewService.followUpWithVision(id,followUpRequestDto.question());
+
+    }
+
+    @PostMapping(path="/{id}/human-approve-diagram-extract",consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String,String> humanapproavalDiagramExtract(@PathVariable String id,
+                                                           @RequestBody ApprovalRequest approvalRequest){
+        log.info("Received human approval request for diagram extract with review Id {} : approved={} ,note={}",id
+        ,approvalRequest.approved(),approvalRequest.note());
+        securityReviewService.approveWithEdits(id,approvalRequest, ApprovalType.DIAGRAM_CONFIRMATION);
+
+        return Map.of("message",approvalRequest.approved()?
+                "Diagram extract approved. Resuming review..."
+                : "Diagram extract rejected. Review paused.",
+                "reviewId",id);
+
+    }
+
+
+    @PostMapping(path="/{id}/human-approve-final-report",consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String,String> humanapproavalFinalReport(@PathVariable String id,
+                                                           @RequestBody ApprovalRequest approvalRequest){
+        log.info("Received human approval request for final report with review Id {} : approved={} ,note={}",id
+                ,approvalRequest.approved(),approvalRequest.note());
+        securityReviewService.approveWithEdits(id,approvalRequest, ApprovalType.DIAGRAM_CONFIRMATION);
+
+        return Map.of("message",approvalRequest.approved()?
+                        "Final report approved. Completing review..."
+                        : "Final Report rejected. Review paused.",
+                "reviewId",id);
 
     }
 }
