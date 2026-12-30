@@ -2,6 +2,7 @@ package com.example.Meeting_Notes_Summariser.Aiagent.agent.Impl;
 
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.records.Plan;
+import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.helper.ReviewStateRepositoryHelper;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.*;
 import com.example.Meeting_Notes_Summariser.Aiagent.service.PromptSerializer;
 import com.example.Meeting_Notes_Summariser.Aiagent.tools.diagram.DiagramTools;
@@ -46,6 +47,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     private final ToolCallback[] webTools;
     private final ToolCallback[] followUpTools;
     private final PromptSerializer promptSerializer;
+    private final ReviewStateRepositoryHelper reviewStateRepositoryHelper;
     private static  final int MAX_RETRIES=5;
 
     public static final String DIAGRAM_EXTRACT="diagram_extract";
@@ -53,9 +55,10 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=5;
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
 
-    public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools,  PromptSerializer promptSerializer) {
+    public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools, PromptSerializer promptSerializer, ReviewStateRepositoryHelper reviewStateRepositoryHelper) {
         this.chatClient = chatClient;
         this.objectMapper = objectMapper;
+        this.reviewStateRepositoryHelper = reviewStateRepositoryHelper;
         this.toolCallingManager = ToolCallingManager.builder().build();
         this.diagramTools = ToolCallbacks.from(diagramTools);
         this.postureTools = ToolCallbacks.from(postureTools);
@@ -549,6 +552,8 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
     private void setPromptSnapshot(ReviewState reviewState, Prompt prompt) {
         reviewState.setPromptSnapshot(promptSerializer.serialize(prompt, reviewState.getId(),
                 reviewState.getCheckpoint().name()));
+
+        reviewStateRepositoryHelper.saveReviewState(reviewState);
 
     }
 }

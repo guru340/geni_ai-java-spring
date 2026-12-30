@@ -2,6 +2,7 @@ package com.example.Meeting_Notes_Summariser.Aiagent.service.Impl;
 
 import com.example.Meeting_Notes_Summariser.Aiagent.Mapper.ReviewStateMapper;
 import com.example.Meeting_Notes_Summariser.Aiagent.agent.SecurityReviewAgent;
+import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.helper.ReviewStateRepositoryHelper;
 import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.Impl.ReviewStateRepoImpl;
 import com.example.Meeting_Notes_Summariser.Aiagent.dataacess.repository.ReviewStateRepo;
 import com.example.Meeting_Notes_Summariser.Aiagent.dto.*;
@@ -37,17 +38,18 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
     private final FileStorageService fileStorageService;
     private final SecurityReviewAgent securityReviewAgent;
     private final ReviewStateMapper reviewStateMapper;
-    private final ReviewStateRepo reviewStateRepo;
+    private final ReviewStateRepositoryHelper reviewStateRepositoryHelper;
     private final PromptSerializer promptSerializer;
 
     public SecurityReviewServiceImpl(@Qualifier("traceableAsyncExecutor") Executor executor, FileStorageService fileStorageService,
                                      SecurityReviewAgent securityReviewAgent,
-                                     ReviewStateMapper reviewStateMapper, ReviewStateRepo reviewStateRepo, PromptSerializer promptSerializer) {
+                                     ReviewStateMapper reviewStateMapper, ReviewStateRepositoryHelper reviewStateRepositoryHelper, PromptSerializer promptSerializer) {
         this.executor = executor;
         this.fileStorageService = fileStorageService;
         this.securityReviewAgent = securityReviewAgent;
         this.reviewStateMapper = reviewStateMapper;
-        this.reviewStateRepo = reviewStateRepo;
+        this.reviewStateRepositoryHelper = reviewStateRepositoryHelper;
+
         this.promptSerializer = promptSerializer;
     }
 
@@ -60,7 +62,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
                 .status(ReviewStatus.QUEUED)
                 .fileName(fileName)
                 .build();
-        saveReviewState(state);
+        reviewStateRepositoryHelper.saveReviewState(state);
         log.info("Enqueued security review id={} for file={}. Triggering agent!", reviewId, fileName);
         executor.execute(() -> {
             try {
@@ -80,20 +82,20 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         try {
             log.info("Starting Security review agent for reviewId={} on file={}",state.getId(),state.getFileName());
             state.updateStatus(ReviewStatus.RUNNING);
-            saveReviewState(state);
+            reviewStateRepositoryHelper.saveReviewState(state);
 
             AgentRunResult result=securityReviewAgent.execute(state);
             if (result.isPaused()){
                 log.info("Agent paused at checkpoint={} for human approval",state.getCheckpoint());
 //                Status already set by the Agent
-                saveReviewState(state);
+                reviewStateRepositoryHelper.saveReviewState(state);
                 return state;
             }
             if (result.isDone()){
                 log.info("Agent Completed with final report for reviewId={}",state.getId());
                 state.updateReportMarkdown(result.report());
                 state.updateStatus(ReviewStatus.DONE);
-                saveReviewState(state);
+                reviewStateRepositoryHelper.saveReviewState(state);
             }
         } catch (ToolExecutionException e) {
             state.updateStatus(ReviewStatus.ERROR);
@@ -104,7 +106,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
                     Try again after fixing the issue (e.g., verify the file exists and is readable).
                     """.formatted(e.getToolName(), e.getCodeError()));
             log.error("Tool Execution error review id={}:{}",state.getId(),e.getMessage(),e);
-            saveReviewState(state);
+            reviewStateRepositoryHelper.saveReviewState(state);
 
         }catch (Exception e){
             log.error("Security review failed for reviewId={}",
@@ -119,7 +121,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
 
     @Override
     public ReviewDto getSecurityReview(String id) {
-        var reviewState=loadReviewState(id);
+        var reviewState=reviewStateRepositoryHelper.loadReviewState(id);
         if (reviewState==null){
             throw new ResponseStatusException(NOT_FOUND);
         }
@@ -136,29 +138,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
 
 
 
-    private void saveReviewState(ReviewState state) {
-        try {
-            int updated=reviewStateRepo.upsertReviewState(state);
-            if (updated>0){
-                log.info("Saved ReviewState id={} status={} checkpoint={}",state.getId(),state.getStatus(),state.getCheckpoint());
-            }
-        } catch (JsonProcessingException e) {
-            log.error("Failed to SAve ReviewState id={} status={}",state.getId(),e.getMessage(),e);
-            throw new RuntimeException("Failed to persist review state",e);
-        }
-    }
 
-    private ReviewState loadReviewState(String id) {
-        try {
-            return  reviewStateRepo.getReviewStateById(id);
-        }catch (EmptyResultDataAccessException e){
-            log.warn("ReviewState not found for id={}",id);
-            return null;
-        }catch (Exception e){
-            log.error("Failed to load ReviewState={} :{} ",id,e.getMessage(),e);
-            throw new RuntimeException("Failed to load review state",e);
-        }
-    }
 
     /**
      * Handle approval or rejection with optional edits
@@ -166,7 +146,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
      */
     @Override
     public void approveWithEdits(String id, ApprovalRequest approvalRequest, ApprovalType approvalType) {
-        ReviewState state = loadReviewState(id);
+        ReviewState state = reviewStateRepositoryHelper.loadReviewState(id);
         if (state == null) {
             throw new ResponseStatusException(NOT_FOUND, "Review not found");
         }
@@ -181,7 +161,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
             checkStatusForApproval(approvalType, state);
             state.updateStatus(ReviewStatus.REJECTED);
             state.clearPendingApproval();
-            saveReviewState(state);
+            reviewStateRepositoryHelper.saveReviewState(state);
             log.info("Review id={} rejected at checkpoint={}", id, state.getCheckpoint());
             return;
         }
@@ -194,7 +174,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
         state.archivePromptSnapshot(state.getCheckpoint().name());
 
         state.clearPendingApproval();
-        saveReviewState(state);
+        reviewStateRepositoryHelper.saveReviewState(state);
 
         // Resume execution from next checkpoint
         log.info("Approval granted for reviewId={}, resuming execution", id);
@@ -265,7 +245,7 @@ public class SecurityReviewServiceImpl implements SecurityReviewService {
     }
 
     private void executeExisting(String id) {
-        ReviewState state=loadReviewState(id);
+        ReviewState state=reviewStateRepositoryHelper.loadReviewState(id);
         if (state!=null){
             executor.execute(()->runAgent(state));
         }else {
