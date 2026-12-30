@@ -6,7 +6,9 @@ public enum ReviewCheckPoint {
     BEFORE_DIAGRAM_APPROVAL,  // gate point
     AFTER_DIAGRAM,
     AFTER_POSTURE,
+    AFTER_WEB,
     AFTER_ASYNC_EVIDENCES,
+    AFTER_RAG,
     BEFORE_FINAL_APPROVAL, // gate point
     DONE
 }

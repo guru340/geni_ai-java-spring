@@ -53,10 +53,10 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
     public static final String DIAGRAM_EXTRACT="diagram_extract";
 
-    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=2;
+    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=5;
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
 
-    public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools, @Value("${spring.ai.google.genai.chat.model}") String model, PromptSerializer promptSerializer) {
+    public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools,  PromptSerializer promptSerializer) {
         this.chatClient = chatClient;
         this.objectMapper = objectMapper;
         this.ragTools = ToolCallbacks.from(ragTools);
@@ -120,21 +120,29 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
                 case AFTER_POSTURE -> {
                     // Execute rag group
                     prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(ragTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
-                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_ASYNC_EVIDENCES);
+                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_RAG);
                     setPromptSnapshot(reviewState, prompt);
                     // Continue with WEB execution
                 }
 
-                case AFTER_ASYNC_EVIDENCES -> {
-                    // Gate: pause for final report approval before marking DONE
-                    reviewState.setCheckpoint(ReviewCheckPoint.BEFORE_FINAL_APPROVAL);
-                    // Generate preview report for approval
-                    String reportPreview = getFinalReport(reviewState.getId(), prompt);
-                    reviewState.updateReportMarkdown(reportPreview);
-                    AgentRunResult agentRunResult = pauseForHuman(reviewState, "Approve final security review report",
-                            Map.of("reportPreview", reportPreview));
+                case AFTER_RAG -> {
+                    // Execute web group
+                    prompt = runToolGroup(reviewState.getId(), prompt, getToolChatOptions(webTools), MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW);
+                    reviewState.setCheckpoint(ReviewCheckPoint.AFTER_WEB);
                     setPromptSnapshot(reviewState, prompt);
-                    return agentRunResult;
+                    // Continue with final approval gate
+                }
+
+                case AFTER_WEB -> {
+
+//                    Gate: pause for final report approval before making Done
+                    reviewState.setCheckpoint(ReviewCheckPoint.BEFORE_FINAL_APPROVAL);
+                    setPromptSnapshot(reviewState,prompt);
+//                    Generate preview report for approval
+                    String reportPreview=getFinalReport(reviewState.getId(),prompt);
+                    reviewState.updateReportMarkdown(reportPreview);
+                    return pauseForHuman(reviewState,"Approval final security review report",Map.of("reviewPreview",reportPreview));
+
                 }
 
                 case BEFORE_FINAL_APPROVAL -> {
