@@ -233,78 +233,23 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
             ToolCallingChatOptions toolCallingChatOptions,
             int maxSteps) {
 
-        Prompt prompt = new Prompt(
-                startingPrompt.getInstructions(),
-                toolCallingChatOptions
-        );
-
-        Set<String> allowedTools = toolCallingChatOptions
-                .getToolCallbacks()
-                .stream()
-                .map(tool -> tool.getToolDefinition().name())
-                .collect(Collectors.toSet());
+        Prompt prompt = new Prompt(startingPrompt.getInstructions(), toolCallingChatOptions);
+        ChatResponse chatResponse = getChatResponse(conversationId, prompt);
 
         int steps = 0;
-
         ToolExecutionResult toolExecutionResult = null;
 
-        while (steps < maxSteps) {
-
-            ChatResponse chatResponse =
-                    getChatResponse(conversationId, prompt);
-
-            if (chatResponse == null || !chatResponse.hasToolCalls()) {
-                break;
-            }
-
-            var requestedTools = chatResponse
-                    .getResult()
-                    .getOutput()
-                    .getToolCalls();
-
-            boolean invalidTool = requestedTools.stream()
-                    .anyMatch(tool -> !allowedTools.contains(tool.name()));
-
-            if (invalidTool) {
-
-                log.warn(
-                        "Model requested tools outside current group: {}. Allowed: {}",
-                        requestedTools.stream()
-                                .map(tool -> tool.name())
-                                .toList(),
-                        allowedTools
-                );
-
-                break;
-            }
-
-            steps++;
-
+        while (chatResponse.hasToolCalls() && steps++ < maxSteps) {
             log.info("[chain] Executing tool call for group step: {}", steps);
-
-            toolExecutionResult = toolCallingManager
-                    .executeToolCalls(prompt, chatResponse);
-
+            toolExecutionResult = toolCallingManager.executeToolCalls(prompt, chatResponse);
             assertNoToolError(toolExecutionResult);
-
-            prompt = new Prompt(
-                    toolExecutionResult.conversationHistory(),
-                    toolCallingChatOptions
-            );
-
-            // Diagram extraction should execute only once.
-            if (allowedTools.contains(DIAGRAM_EXTRACT)) {
-                break;
-            }
+            prompt = new Prompt(toolExecutionResult.conversationHistory(), toolCallingChatOptions);
+            chatResponse = getChatResponse(conversationId, prompt);
         }
 
-        if (toolExecutionResult == null) {
-            throw new IllegalStateException(
-                    "No tool executed for group: " + allowedTools
-            );
+        if (toolExecutionResult != null) {
+            logToolExecutionResults(toolExecutionResult);
         }
-
-        logToolExecutionResults(toolExecutionResult);
 
         return new Prompt(prompt.getInstructions());
     }
