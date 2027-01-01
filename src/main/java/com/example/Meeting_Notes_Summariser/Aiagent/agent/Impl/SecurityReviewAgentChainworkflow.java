@@ -52,7 +52,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
     public static final String DIAGRAM_EXTRACT="diagram_extract";
 
-    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=5;
+    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=2;
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
 
     public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools, PromptSerializer promptSerializer, ReviewStateRepositoryHelper reviewStateRepositoryHelper) {
@@ -65,10 +65,6 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
         this.ragTools = ToolCallbacks.from(ragTools);
         this.webTools = ToolCallbacks.from(webTools);
         this.promptSerializer = promptSerializer;
-
-
-
-
         this.followUpTools = ToolCallbacks.from(postureTools,ragTools,webTools);
     }
 
@@ -239,7 +235,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
         int steps = 0;
         ToolExecutionResult toolExecutionResult = null;
 
-        while (chatResponse.hasToolCalls() && steps++ < maxSteps) {
+        while (chatResponse.hasToolCalls() && allToolsInGroup(chatResponse, toolCallingChatOptions) && steps++ < maxSteps) {
             log.info("[chain] Executing tool call for group step: {}", steps);
             toolExecutionResult = toolCallingManager.executeToolCalls(prompt, chatResponse);
             assertNoToolError(toolExecutionResult);
@@ -253,7 +249,15 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
         return new Prompt(prompt.getInstructions());
     }
+    private boolean allToolsInGroup(ChatResponse response, ToolCallingChatOptions options) {
+        Set<String> allowed = options.getToolCallbacks().stream()
+                .map(callback -> callback.getToolDefinition().name())
+                .collect(Collectors.toSet());
 
+        return response.getResults().stream()
+                .flatMap(generation -> generation.getOutput().getToolCalls().stream())
+                .allMatch(call -> allowed.contains(call.name()));
+    }
 
     private String getFinalReport(String id, Prompt prompt) {
         List<Message> messages;
@@ -421,11 +425,11 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
         messages.add(new SystemMessage("""
                 You are executing a security review with a strict step budget = %s.
                 Think briefly, call a tool if needed, observe, and continue.
-                Call each tool exactly once in order diagram_extract → security_posture → collect_evidence.
+                Call each tool exactly once in order diagram_extract → security_posture → rag_query → web_search.
                 Do NOT skip any tool calls.
                 After calling a tool, wait for the observation before proceeding.
                 If it succeeds, DO NOT call it again; proceed to the next phase.
-                Only cite evidence from diagram_extract, security_posture, collect_evidence outputs.
+                Only cite evidence from diagram_extract, security_posture, rag_query and web_search outputs.
                 """.formatted(MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW)));
 
         // Seed context with the plan so the model knows the roadmap
