@@ -52,7 +52,7 @@ public class SecurityReviewAgentChainworkflow implements SecurityReviewAgent {
 
     public static final String DIAGRAM_EXTRACT="diagram_extract";
 
-    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=2;
+    private static final int MAX_TOOL_CALL_STEPS_DIAGRAM_REVIEW=5;
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP=1;
 
     public SecurityReviewAgentChainworkflow(@Qualifier("googleAIAgentChatClient") ChatClient chatClient, ObjectMapper objectMapper, ToolCallingManager toolCallingManager, DiagramTools diagramTools, PostureTools postureTools, RagTools ragTools, WebTools webTools, ToolCallback[] followUpTools, PromptSerializer promptSerializer, ReviewStateRepositoryHelper reviewStateRepositoryHelper) {
