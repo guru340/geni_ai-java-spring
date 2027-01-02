@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -82,6 +83,9 @@ public class PromptSerializerImpl implements PromptSerializer {
                 if (!responses.isEmpty()) {
                     name = responses.getFirst().name();
                 }
+                content = responses.stream()
+                        .map(r -> r.name() + ": " + r.responseData())
+                        .collect(Collectors.joining("\n"));
             }
             Map<String, Object> metadata =
                     message.getMetadata() != null ? message.getMetadata() : Map.of();
